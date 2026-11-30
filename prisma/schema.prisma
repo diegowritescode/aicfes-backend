@@ -79,29 +79,31 @@ enum Plan {
 }
 
 model User {
-  id              String           @id @default(cuid())
-  email           String?          @unique
-  passwordHash    String?
-  passwordSalt    String?
-  timezone        String           @default("UTC")
+  id                 String            @id @default(cuid())
+  email              String?           @unique
+  passwordHash       String?
+  passwordSalt       String?
+  timezone           String            @default("UTC")
   /// Defaults to `gratis`, so an account that nobody has touched is
   /// metered: a plan that had to be set before it meant anything would
   /// make every new row unlimited until someone remembered.
-  plan            Plan             @default(gratis)
+  plan               Plan              @default(gratis)
   /// When the paid plan lapses. Null on a free account, and null on a
   /// paid one that does not expire. Checked rather than trusted: a row
   /// that says `pago` with a date in the past is a lapsed subscription,
   /// not a paying learner.
-  planHasta       DateTime?
-  createdAt       DateTime         @default(now())
-  updatedAt       DateTime         @updatedAt
-  studySessions   StudySession[]
-  xpEvents        XPEvent[]
-  missionProgress MissionProgress[]
-  refreshTokens   RefreshToken[]
-  feedbacks       Feedback[]
-  debilidades     PerfilDebilidad[]
-  tutorias        Tutoria[]
+  planHasta          DateTime?
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+  studySessions      StudySession[]
+  xpEvents           XPEvent[]
+  missionProgress    MissionProgress[]
+  refreshTokens      RefreshToken[]
+  feedbacks          Feedback[]
+  debilidades        PerfilDebilidad[]
+  tutorias           Tutoria[]
+  pushSuscripciones  PushSuscripcion[]
+  pushPreferencia    PushPreferencia?
   /// The name other learners see and search for. Null until chosen,
   /// because an account is useful without one: nothing outside duels
   /// reads it.
@@ -110,12 +112,12 @@ model User {
   /// learners called `Camilo` and `camilo` are indistinguishable on a
   /// screen, and a duel invitation that reached the wrong person would
   /// be worse than a rejected alias.
-  alias           String?          @unique
+  alias              String?           @unique
   /// Whether this account may be found by alias search. A learner can
   /// turn it off and keep their alias: searchability and identity are
   /// separate decisions, and the one that exposes a minor to strangers
   /// is the one that should be revocable without losing the other.
-  aliasBuscable   Boolean          @default(true)
+  aliasBuscable      Boolean           @default(true)
   /// A line the learner writes about themselves, shown on their
   /// profile and to anyone who opens it from a friend list.
   ///
@@ -128,7 +130,7 @@ model User {
   /// No separate public id: `alias` already is one. Two identifiers
   /// for the same person is a source of bugs and of mismatched
   /// moderation.
-  descripcion     String?          @db.VarChar(120)
+  descripcion        String?           @db.VarChar(120)
   /// Which of the drawn figures the learner picked, as a slug like
   /// `zorro` or `cohete`. Null means they have not chosen, and the
   /// avatar falls back to initials on a colour derived from the alias.
@@ -144,12 +146,12 @@ model User {
   /// are visible to strangers who find them by alias; a drawn figure
   /// gives the same sense of «this profile is mine» with none of the
   /// upload, storage, EXIF-location and image-moderation surface.
-  avatar          String?          @db.VarChar(24)
+  avatar             String?           @db.VarChar(24)
   /// The background behind the figure or the initials, 0-7, as an
   /// index into the client's fixed palette. Null means the colour is
   /// derived from the alias, which is what every account did before
   /// this column existed.
-  avatarColor     Int?
+  avatarColor        Int?
   /// Whether this learner's progress — level, streak, achievements and
   /// per-subject accuracy — travels to someone who is NOT their friend
   /// and merely found them by alias.
@@ -162,7 +164,7 @@ model User {
   ///
   /// It does not gate what friends see: an accepted friendship is its
   /// own consent, and `perfilPublico` checks that first.
-  progresoPublico Boolean          @default(false)
+  progresoPublico    Boolean           @default(false)
   /// Whether this account may read and act on the report queue.
   ///
   /// Granted once through `POST /moderacion/otorgar`, which is guarded
@@ -172,25 +174,26 @@ model User {
   ///
   /// Default false, and the one query that reads it is indexed, so a
   /// learner's own sign-in never pays for a feature they do not have.
-  esModerador     Boolean          @default(false)
+  esModerador        Boolean           @default(false)
   /// When the role was granted. Kept because "who has this, and since
   /// when" is the first question asked when something goes wrong, and
   /// a boolean alone cannot answer it.
-  moderadorDesde  DateTime?
+  moderadorDesde     DateTime?
   /// Confirmation that a parent or guardian authorised this account,
   /// required by Colombia's Ley 1581 de 2012 for a minor's personal
   /// data. Null means not given, which is why alias search is gated on
   /// it rather than on the alias existing.
-  tutorAutorizoEn DateTime?
-  duelosRetador   Duelo[]          @relation("retador")
-  duelosRival     Duelo[]          @relation("rival")
-  amistadesPedidas Amistad[]       @relation("pidio")
-  amistadesRecibidas Amistad[]     @relation("recibio")
-  bloqueosHechos  Bloqueo[]        @relation("bloqueador")
-  bloqueosRecibidos Bloqueo[]      @relation("bloqueado")
-  denunciasHechas Denuncia[]       @relation("denunciante")
-  denunciasRecibidas Denuncia[]    @relation("denunciado")
-  informesSemanales InformeSemanal[]
+  tutorAutorizoEn    DateTime?
+  duelosRetador      Duelo[]           @relation("retador")
+  duelosRival        Duelo[]           @relation("rival")
+  amistadesPedidas   Amistad[]         @relation("pidio")
+  amistadesRecibidas Amistad[]         @relation("recibio")
+  bloqueosHechos     Bloqueo[]         @relation("bloqueador")
+  bloqueosRecibidos  Bloqueo[]         @relation("bloqueado")
+  denunciasHechas    Denuncia[]        @relation("denunciante")
+  denunciasRecibidas Denuncia[]        @relation("denunciado")
+  informesSemanales  InformeSemanal[]
+  simulacros         Simulacro[]
 
   @@index([createdAt])
   /// For the one query this pair exists to answer: which subscriptions
@@ -200,14 +203,12 @@ model User {
   /// Who moderates. A handful of rows out of all accounts, so the
   /// index is what keeps "list the moderators" from reading the table.
   @@index([esModerador])
-  simulacros    Simulacro[]
-
 }
 
 model StudySession {
-  id               String     @id @default(cuid())
+  id               String      @id @default(cuid())
   userId           String
-  user             User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   mode             StudyMode
   area             Area
   dificultad       Dificultad?
@@ -220,14 +221,14 @@ model StudySession {
   durationSeconds  Int
   totalQuestions   Int
   correctQuestions Int
-  correctXpAwarded Int        @default(0)
-  timeXpAwarded    Int        @default(0)
+  correctXpAwarded Int         @default(0)
+  timeXpAwarded    Int         @default(0)
   lastHeartbeatAt  DateTime?
   areaBreakdown    Json?
   answers          Answer[]
   feedback         Feedback?
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
 
   @@index([userId, endedAt])
   @@index([userId, area])
@@ -235,45 +236,45 @@ model StudySession {
 }
 
 model TimeTrialMode {
-  id              String   @id
-  title           String
-  description     String
-  timeLimitSeconds Int
-  questions       Int
+  id                  String      @id
+  title               String
+  description         String
+  timeLimitSeconds    Int
+  questions           Int
   /// Null means "aim at whatever this learner is weakest in", which is
   /// the point of having a weakness profile at all.
-  area            Area?
-  dificultad      Dificultad?
-  mix             Json?
+  area                Area?
+  dificultad          Dificultad?
+  mix                 Json?
   /// Where this sits in the ladder, so the interface can show how far
   /// along someone is instead of a flat list.
-  nivel           Int      @default(1)
+  nivel               Int         @default(1)
   /// Derived, but stored so the interface can show the pace without
   /// dividing, and so a mode cannot drift from what it claims.
-  segundosPorPregunta Int  @default(64)
-  enabled         Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  segundosPorPregunta Int         @default(64)
+  enabled             Boolean     @default(true)
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
 
   @@index([enabled])
 }
 
 model Feedback {
-  id           String   @id @default(cuid())
-  sessionId    String   @unique
-  session      StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  summary      String
-  strengths    Json
-  weaknesses   Json
-  plan         Json
-  insights     Json
-  generatedAt  DateTime
-  model        String
+  id            String       @id @default(cuid())
+  sessionId     String       @unique
+  session       StudySession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  userId        String
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  summary       String
+  strengths     Json
+  weaknesses    Json
+  plan          Json
+  insights      Json
+  generatedAt   DateTime
+  model         String
   promptVersion String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
 
   @@index([userId, generatedAt])
 }
@@ -319,20 +320,20 @@ model Answer {
 /// interpretacion_parcial, confunde_conceptos — which the generator
 /// already labels on every distractor and which was being thrown away.
 model PerfilDebilidad {
-  id           String   @id @default(cuid())
-  userId       String
-  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  area         Area
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  area          Area
   /// The topic, from the item's own tags: "angulos", "leyes de newton".
-  tema         String
-  respondidas  Int      @default(0)
-  acertadas    Int      @default(0)
+  tema          String
+  respondidas   Int       @default(0)
+  acertadas     Int       @default(0)
   /// {error_calculo: 3, confunde_conceptos: 1}
-  tipoErrores  Json     @default("{}")
+  tipoErrores   Json      @default("{}")
   /// Lets a weakness fade: what someone failed in March should not
   /// outrank what they failed last week.
-  ultimoFallo  DateTime?
-  actualizadoEn DateTime @updatedAt
+  ultimoFallo   DateTime?
+  actualizadoEn DateTime  @updatedAt
 
   @@unique([userId, area, tema])
   @@index([userId, area])
@@ -346,23 +347,23 @@ model PerfilDebilidad {
 /// each time would make the second explanation identical to the first,
 /// which is exactly what did not work the first time.
 model Tutoria {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  id            String           @id @default(cuid())
+  userId        String
+  user          User             @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// The GeneratedItem being discussed.
-  itemId    String
+  itemId        String
   /// What the learner first chose. Kept because the conversation is
   /// about that specific mistake, even after they answer correctly.
   opcionElegida String
   /// Their own account of why they chose it, asked for before the
   /// tutor says anything. Verbalising the reasoning is where the
   /// mistake becomes visible, to them and to us.
-  defensa   String?  @db.Text
-  mensajes  TutoriaMensaje[]
+  defensa       String?          @db.Text
+  mensajes      TutoriaMensaje[]
   /// True once they answered the question correctly afterwards.
-  resuelto  Boolean  @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  resuelto      Boolean          @default(false)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
 
   @@unique([userId, itemId])
   @@index([userId])
@@ -425,35 +426,35 @@ model MissionProgress {
 }
 
 model RefreshToken {
-  id        String   @id @default(cuid())
+  id        String    @id @default(cuid())
   userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  tokenHash String   @unique
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
   expiresAt DateTime
   revokedAt DateTime?
-  createdAt DateTime @default(now())
+  createdAt DateTime  @default(now())
 
   @@index([userId, expiresAt])
 }
 
 // Generation request metadata
 model GenerationRequest {
-  id                    String   @id @default(cuid())
-  requestId             String   @unique
-  area                  Area
-  dificultad            Dificultad
-  tema                  String?
-  plantilla             String?
-  n                     Int      @default(1)
-  status                GenerationStatus @default(PENDING)
-  error                 String?
-  rawModelOutput        String?  @db.Text         // Raw output from OpenAI (for debugging)
-  parseStatus           ParseStatus?               // OK | FAIL
-  parseError            String?                    // Parse error details
-  normalizedItemsCount  Int      @default(0)       // Number of items parsed successfully
-  items                 GeneratedItem[]
-  createdAt             DateTime @default(now())
-  updatedAt             DateTime @updatedAt
+  id                   String           @id @default(cuid())
+  requestId            String           @unique
+  area                 Area
+  dificultad           Dificultad
+  tema                 String?
+  plantilla            String?
+  n                    Int              @default(1)
+  status               GenerationStatus @default(PENDING)
+  error                String?
+  rawModelOutput       String?          @db.Text // Raw output from OpenAI (for debugging)
+  parseStatus          ParseStatus? // OK | FAIL
+  parseError           String? // Parse error details
+  normalizedItemsCount Int              @default(0) // Number of items parsed successfully
+  items                GeneratedItem[]
+  createdAt            DateTime         @default(now())
+  updatedAt            DateTime         @updatedAt
 
   @@index([requestId])
   @@index([status])
@@ -463,20 +464,20 @@ model GenerationRequest {
 
 // Generated item (each question/item from AI)
 model GeneratedItem {
-  id                 String   @id @default(cuid())
+  id                 String            @id @default(cuid())
   generationRequest  GenerationRequest @relation(fields: [requestId], references: [requestId], onDelete: Cascade)
   requestId          String
   area               Area
   dificultad         Dificultad
   plantilla          String
-  contexto           String   @db.Text
-  pregunta           String   @db.Text
-  opciones           Json     // {A: string, B: string, C: string, D: string}
+  contexto           String            @db.Text
+  pregunta           String            @db.Text
+  opciones           Json // {A: string, B: string, C: string, D: string}
   respuesta_correcta String
-  justificacion      String   @db.Text
-  tags               Json     // array of strings
-  distractores       Json     // {A: string, B: string, C: string, D: string} with error types
-  explicaciones      Json?    // {A: string, B: string, C: string, D: string} with explanations
+  justificacion      String            @db.Text
+  tags               Json // array of strings
+  distractores       Json // {A: string, B: string, C: string, D: string} with error types
+  explicaciones      Json? // {A: string, B: string, C: string, D: string} with explanations
   /// {plantilla, parametros} for a diagram drawn from the item's own
   /// numbers. Stored as the spec, not as an image: fixing a template
   /// then fixes every item that uses it.
@@ -484,16 +485,16 @@ model GeneratedItem {
 
   // An item earns its place in the bank by being verified, and is reused
   // from there instead of being generated again.
-  verified           Boolean  @default(false)
-  verifierAnswer     String?  // what the independent solver answered
-  verifierConfidence String?  // alta | media | baja
+  verified           Boolean                      @default(false)
+  verifierAnswer     String? // what the independent solver answered
+  verifierConfidence String? // alta | media | baja
   // Normalised question text, hashed: catches an exact repeat for free,
   // before the cost of an embedding comparison.
   questionHash       String?
   // Embedding of the question, for near-duplicate detection via pgvector.
   // Unsupported because Prisma has no vector type; the column is real.
   embedding          Unsupported("vector(1536)")?
-  timesServed        Int      @default(0)
+  timesServed        Int                          @default(0)
   lastServedAt       DateTime?
 
   /// How the item performs with real learners.
@@ -503,51 +504,51 @@ model GeneratedItem {
   /// these numbers there is no way to tell the difference, and no
   /// evidence that the product works — which is what a paying customer
   /// is buying.
-  vecesRespondido    Int      @default(0)
-  vecesCorrecto      Int      @default(0)
+  vecesRespondido Int     @default(0)
+  vecesCorrecto   Int     @default(0)
   /// Milliseconds, summed: divided by vecesRespondido gives the mean.
-  tiempoTotalMs      BigInt   @default(0)
+  tiempoTotalMs   BigInt  @default(0)
   /// How often each option was chosen, as {A,B,C,D}. A distractor
   /// nobody ever picks is not doing its job.
-  conteoOpciones     Json?
+  conteoOpciones  Json?
   /// Set when the numbers say the item is not usable, so it stops
   /// being served without being deleted.
-  retirado           Boolean  @default(false)
-  motivoRetiro       String?
+  retirado        Boolean @default(false)
+  motivoRetiro    String?
 
-  createdAt          DateTime @default(now())
-  updatedAt          DateTime @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
+  @@unique([questionHash])
   @@index([requestId])
   @@index([area])
   @@index([createdAt])
   @@index([verified, area, dificultad])
-  @@unique([questionHash])
 }
 
 /// A practice sitting that mirrors the real exam's proportions.
 model Simulacro {
-  id            String   @id @default(cuid())
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  userId        String
+  id             String          @id @default(cuid())
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId         String
   /// Scored questions in this sitting, scaled from the real 254.
   totalPreguntas Int
   /// Minutes allowed, at the real exam's pace.
-  minutos       Int
-  status        SimulacroStatus @default(en_curso)
-  startedAt     DateTime @default(now())
-  finishedAt    DateTime?
+  minutos        Int
+  status         SimulacroStatus @default(en_curso)
+  startedAt      DateTime        @default(now())
+  finishedAt     DateTime?
   /// Score per area and overall, written when the sitting is graded.
-  resultados    Json?
+  resultados     Json?
 
-  preguntas     SimulacroPregunta[]
+  preguntas SimulacroPregunta[]
 
   @@index([userId, startedAt])
 }
 
 /// One question within a sitting, in the order it is presented.
 model SimulacroPregunta {
-  id           String   @id @default(cuid())
+  id           String    @id @default(cuid())
   simulacro    Simulacro @relation(fields: [simulacroId], references: [id], onDelete: Cascade)
   simulacroId  String
   itemId       String
@@ -563,7 +564,7 @@ model SimulacroPregunta {
   /// they are given in the real sitting. It says nothing about whether
   /// the question is answered — both states are independent, and both
   /// show on the map.
-  marcada      Boolean  @default(false)
+  marcada      Boolean   @default(false)
 
   @@unique([simulacroId, orden])
   @@index([simulacroId])
@@ -579,24 +580,24 @@ enum SimulacroStatus {
 /// generating a new one. Never served to a learner: it is the evidence
 /// the generator reasons from, not practice material.
 model ItemReferencia {
-  id         String   @id @default(cuid())
-  fuente     String   /// which booklet it came from
-  numero     Int      /// its number in that booklet
-  area       Area
-  enunciado  String   @db.Text
+  id             String                       @id @default(cuid())
+  fuente         String /// which booklet it came from
+  numero         Int /// its number in that booklet
+  area           Area
+  enunciado      String                       @db.Text
   /// The shared passage, table or data the question asks about. ICFES
   /// prints one text above several questions, and without it a stem
   /// like "la palabra hurtaban puede sustituirse por" cannot be
   /// answered or imitated.
-  contexto   String?  @db.Text
-  opciones   Json
+  contexto       String?                      @db.Text
+  opciones       Json
   /// True when the stimulus is a picture the extractor could not read,
   /// so the item is known to be incomplete rather than quietly wrong.
-  necesitaFigura Boolean @default(false)
+  necesitaFigura Boolean                      @default(false)
   /// Hash of the normalised stem, so re-running the extractor is safe.
-  hash       String   @unique
-  embedding  Unsupported("vector(1536)")?
-  createdAt  DateTime @default(now())
+  hash           String                       @unique
+  embedding      Unsupported("vector(1536)")?
+  createdAt      DateTime                     @default(now())
 
   @@index([area])
 }
@@ -608,8 +609,8 @@ model ItemReferencia {
 /// a surprising month can be traced to the operation that caused it.
 model ConsumoLlm {
   id            String   @id @default(cuid())
-  userId        String?  /// null for background work with no learner
-  operacion     String   /// generar | verificar | embedding | retroalimentacion
+  userId        String? /// null for background work with no learner
+  operacion     String /// generar | verificar | embedding | retroalimentacion
   modelo        String
   tokensEntrada Int
   tokensSalida  Int
@@ -647,29 +648,29 @@ enum DueloEstado {
 /// player. A duel where each player got different questions would be
 /// a comparison of luck.
 model Duelo {
-  id          String      @id @default(cuid())
+  id               String      @id @default(cuid())
   /// Who sent the invitation.
-  retador     User        @relation("retador", fields: [retadorId], references: [id], onDelete: Cascade)
-  retadorId   String
+  retador          User        @relation("retador", fields: [retadorId], references: [id], onDelete: Cascade)
+  retadorId        String
   /// Who received it. Set at creation: an invitation with no recipient
   /// is an open lobby, which is what alias search exists to avoid.
-  rival       User        @relation("rival", fields: [rivalId], references: [id], onDelete: Cascade)
-  rivalId     String
-  estado      DueloEstado @default(pendiente)
+  rival            User        @relation("rival", fields: [rivalId], references: [id], onDelete: Cascade)
+  rivalId          String
+  estado           DueloEstado @default(pendiente)
   /// The five item ids, in the order both players see them.
-  itemIds     String[]
+  itemIds          String[]
   /// Correct answers and elapsed seconds per player, written as each
   /// one finishes. Json rather than columns because a duel is read
   /// whole and never queried by these numbers.
   resultadoRetador Json?
   resultadoRival   Json?
   /// Null while unfinished, and null for a tie on both counts.
-  ganadorId   String?
-  creadoEn    DateTime    @default(now())
+  ganadorId        String?
+  creadoEn         DateTime    @default(now())
   /// When the invitation stops being acceptable. An invitation that
   /// never expires leaves a notification a learner cannot clear.
-  expiraEn    DateTime
-  terminadoEn DateTime?
+  expiraEn         DateTime
+  terminadoEn      DateTime?
 
   /// The two lists a learner opens: duels they started and duels they
   /// were invited to, newest first.
@@ -683,12 +684,12 @@ model Duelo {
 /// search: a block that only hides someone from a list still lets a
 /// held invitation through.
 model Bloqueo {
-  id            String   @id @default(cuid())
-  bloqueador    User     @relation("bloqueador", fields: [bloqueadorId], references: [id], onDelete: Cascade)
-  bloqueadorId  String
-  bloqueado     User     @relation("bloqueado", fields: [bloqueadoId], references: [id], onDelete: Cascade)
-  bloqueadoId   String
-  creadoEn      DateTime @default(now())
+  id           String   @id @default(cuid())
+  bloqueador   User     @relation("bloqueador", fields: [bloqueadorId], references: [id], onDelete: Cascade)
+  bloqueadorId String
+  bloqueado    User     @relation("bloqueado", fields: [bloqueadoId], references: [id], onDelete: Cascade)
+  bloqueadoId  String
+  creadoEn     DateTime @default(now())
 
   /// One row per pair. Blocking twice is the same as blocking once.
   @@unique([bloqueadorId, bloqueadoId])
@@ -714,17 +715,17 @@ enum DenunciaEstado {
 /// notification gets lost, and because the same alias reported by
 /// three different learners is a signal no single message carries.
 model Denuncia {
-  id             String         @id @default(cuid())
-  denunciante    User           @relation("denunciante", fields: [denuncianteId], references: [id], onDelete: Cascade)
-  denuncianteId  String
-  denunciado     User           @relation("denunciado", fields: [denunciadoId], references: [id], onDelete: Cascade)
-  denunciadoId   String
-  motivo         DenunciaMotivo
+  id            String         @id @default(cuid())
+  denunciante   User           @relation("denunciante", fields: [denuncianteId], references: [id], onDelete: Cascade)
+  denuncianteId String
+  denunciado    User           @relation("denunciado", fields: [denunciadoId], references: [id], onDelete: Cascade)
+  denunciadoId  String
+  motivo        DenunciaMotivo
   /// What the learner wrote, trimmed and capped by the route.
-  detalle        String?
-  estado         DenunciaEstado @default(abierta)
-  creadoEn       DateTime       @default(now())
-  revisadoEn     DateTime?
+  detalle       String?
+  estado        DenunciaEstado @default(abierta)
+  creadoEn      DateTime       @default(now())
+  revisadoEn    DateTime?
 
   /// For the one query moderation runs: what is still open, oldest
   /// first, and everything reported about one account.
@@ -815,4 +816,80 @@ model InformeSemanal {
   /// so a second request inside it reads instead of spending.
   @@unique([userId, semanaInicio])
   @@index([userId, generadoEn])
+}
+
+/// A browser that agreed to receive notifications.
+///
+/// One row per browser, not per learner: somebody who opens AICFES on
+/// a laptop and on a desktop has two, and silencing one must not
+/// silence the other. `endpoint` is the address the push service gave
+/// that browser and is what makes a row unique — the same browser
+/// re-subscribing returns the same endpoint, so an upsert on it is
+/// what keeps duplicates out.
+///
+/// `p256dh` and `auth` are the browser's own keys. The payload is
+/// encrypted with them before it leaves this server, which is why a
+/// push service can route a notification it cannot read.
+///
+/// **A row here is deleted, not kept, when the push service answers
+/// 404 or 410.** That is the service saying the browser is gone for
+/// good — the person cleared their site data, or uninstalled. Keeping
+/// a dead endpoint means trying it forever on every send.
+model PushSuscripcion {
+  id        String    @id @default(cuid())
+  usuario   User      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuarioId String
+  /// The push service's address for this browser. Long: the spec sets
+  /// no limit and real endpoints run past 300 characters.
+  endpoint  String    @unique
+  p256dh    String
+  auth      String
+  /// What the browser reported about itself when subscribing. Only to
+  /// help somebody debugging a browser that never receives anything.
+  agente    String?
+  creadaEn  DateTime  @default(now())
+  /// Last time a send to this endpoint succeeded. A row that has not
+  /// worked in months is a candidate for cleaning, and without this
+  /// there is no way to tell one from a row created yesterday.
+  usadaEn   DateTime?
+
+  /// Every send starts by listing one learner's browsers.
+  @@index([usuarioId])
+}
+
+/// What a learner agreed to be told about, and when.
+///
+/// One row per learner, created the first time they turn anything on.
+/// **Absent means nothing is sent.** Not a default of «everything»:
+/// a notification nobody asked for is the thing that makes people
+/// block the site, and a block cannot be undone from the page.
+///
+/// Four switches and not one, because the four are different
+/// promises. Somebody who wants to know a rival answered does not
+/// necessarily want a study reminder every evening, and when the only
+/// control is one switch, the way to stop the reminder is to turn
+/// everything off.
+model PushPreferencia {
+  usuario       User      @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  usuarioId     String    @id
+  /// Somebody challenged you, or your rival played their round.
+  duelos        Boolean   @default(false)
+  /// Somebody asked to be your friend.
+  amigos        Boolean   @default(false)
+  /// The weekly report is ready.
+  informe       Boolean   @default(false)
+  /// The daily study nudge.
+  recordatorio  Boolean   @default(false)
+  /// Local hour for the reminder, 0-23, read against `User.timezone`.
+  /// 19 is the app's own default and the same number is used here so
+  /// a learner who uses both does not get told twice at odd hours.
+  horaLocal     Int       @default(19)
+  /// When the reminder last went out, so an hourly sweep does not send
+  /// twice in one day — and so a sweep that runs late still knows.
+  recordadoEn   DateTime?
+  creadaEn      DateTime  @default(now())
+  actualizadaEn DateTime  @updatedAt
+
+  /// The hourly sweep reads everybody with the reminder on.
+  @@index([recordatorio, horaLocal])
 }

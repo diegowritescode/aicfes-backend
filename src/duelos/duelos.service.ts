@@ -16,6 +16,7 @@ const MAXIMO_DUELOS_PARA_RACHA = 200;
 import { ItemBankService } from '../items/services/item-bank.service';
 import { CorreoService } from '../common/correo.service';
 import { ConfigService } from '@nestjs/config';
+import { PushService } from '../push/push.service';
 import { asunto, cuerpo } from './model/correo-denuncia';
 import { DebilidadesService } from '../calidad/debilidades.service';
 import { esAvatarValido, esColorValido } from './model/avatares';
@@ -78,6 +79,10 @@ export class DuelosService {
     private readonly debilidades: DebilidadesService,
     private readonly correo: CorreoService,
     private readonly config: ConfigService,
+    /* Notifications. The permission check lives inside
+       `push.enviar`, not here: four features send, and a check
+       repeated at four call sites is one that the fifth forgets. */
+    private readonly push: PushService,
   ) {}
 
   /**
@@ -481,6 +486,24 @@ export class DuelosService {
       select: { id: true, estado: true, expiraEn: true },
     });
 
+    /* Told after the duel is saved, never before: a notification for
+       a duel that failed to create is worse than no notification.
+       `enviar` never throws, so this cannot take the response with
+       it — the duel is already committed by this line. */
+    const quienReta = await this.prisma.user.findUnique({
+      where: { id: userId },
+      select: { alias: true },
+    });
+    await this.push.enviar(rivalId, 'duelos', {
+      titulo: 'Te retaron',
+      cuerpo: `${quienReta?.alias ?? 'Alguien'} te retó a un duelo.`,
+      url: '/duelos',
+      /* Tagged by duel, so three invitations are three
+         notifications; tagged by type they would collapse into one
+         and the learner would see only the last. */
+      etiqueta: `duelo-${duelo.id}`,
+    });
+
     return { ok: true as const, data: duelo };
   }
 
@@ -613,6 +636,21 @@ export class DuelosService {
     const delRival = leerMarcador(actualizado.resultadoRival);
 
     if (!delRetador || !delRival) {
+      /* The other player's turn. This is the notification with the
+         most reason to exist in the whole app: somebody is waiting
+         on them, and a duel expires. */
+      const esperando = esRetador ? duelo.rivalId : duelo.retadorId;
+      const quienJugo = await this.prisma.user.findUnique({
+        where: { id: params.userId },
+        select: { alias: true },
+      });
+      await this.push.enviar(esperando, 'duelos', {
+        titulo: 'Te toca',
+        cuerpo: `${quienJugo?.alias ?? 'Tu rival'} ya jugó su ronda.`,
+        url: `/duelos/${duelo.id}`,
+        etiqueta: `duelo-${duelo.id}`,
+      });
+
       return {
         ok: true as const,
         data: { estado: 'en_curso', miMarcador: marcador, esperandoAlOtro: true },
@@ -630,6 +668,23 @@ export class DuelosService {
     await this.prisma.duelo.update({
       where: { id: duelo.id },
       data: { estado: 'terminado', ganadorId, terminadoEn: new Date() },
+    });
+
+    /* Only the other player is told. Whoever just submitted is
+       looking at the result on their screen right now, and a
+       notification about something already on screen is noise. */
+    const elOtro = esRetador ? duelo.rivalId : duelo.retadorId;
+    await this.push.enviar(elOtro, 'duelos', {
+      titulo: 'Duelo terminado',
+      /* Said from their side, not from the submitter's. */
+      cuerpo:
+        ganadorId === null
+          ? 'Quedaron empatados.'
+          : ganadorId === elOtro
+            ? 'Ganaste el duelo.'
+            : 'Perdiste el duelo. Mira en qué falló cada uno.',
+      url: `/duelos/${duelo.id}`,
+      etiqueta: `duelo-${duelo.id}`,
     });
 
     return {

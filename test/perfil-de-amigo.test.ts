@@ -47,6 +47,13 @@ function servicio(opciones: Opciones = {}) {
     null as never,
     null as never,
     null as never,
+    /* PushService. Null like the other four: nothing this test
+       exercises sends a notification, and a stub that did nothing
+       would say the same thing with more code. If a future test
+       here reaches a sending path it will throw on this null, which
+       is the honest failure — better than a silent no-op that hides
+       a notification nobody meant to send. */
+    null as never,
   );
 }
 

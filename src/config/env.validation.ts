@@ -26,6 +26,19 @@ const envSchema = z.object({
   RESEND_API_KEY: z.string().optional(),
   MODERACION_CORREO: z.string().optional(),
   CORREO_REMITENTE: z.string().optional(),
+  /* Web push. Optional, and the whole feature is off without them
+     rather than half-working: `PushService.configurado` is false,
+     sends are skipped, and `/api/push/config` says so — the settings
+     screen then hides the switches instead of offering one that
+     cannot work. Generated once with `npx web-push
+     generate-vapid-keys` and set on the server over SSH, like the
+     other secrets here. The public one also ships to the browser,
+     which is what it is for. */
+  VAPID_PUBLIC_KEY: z.string().optional(),
+  VAPID_PRIVATE_KEY: z.string().optional(),
+  /* Where a push service writes when something is wrong with this
+     server's sends. `mailto:` or a URL; never shown to a learner. */
+  VAPID_SUBJECT: z.string().optional(),
 });
 
 export function validateEnv(config: Record<string, any>) {
