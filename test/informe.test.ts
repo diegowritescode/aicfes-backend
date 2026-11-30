@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
 import { InformeService } from '../src/informe/informe.service';
+/* The same week boundary the service uses, so the stub cannot
+   drift from it as the calendar moves. */
+import { inicioDeSemana } from '../src/informe/model/semana';
 import {
   InformeRespuestaSchema,
   ESQUEMA_JSON,
@@ -80,10 +83,24 @@ function servicio(opciones: Opciones = {}) {
     informeSemanal: {
       /* The service reads two rows by the same compound key: this
          week's report and last week's, for the plan follow-up. They
-         are told apart by the week asked for. */
+         are told apart by the week asked for.
+
+         «This week» is COMPUTED, with the same function the service
+         uses, and not written down. It used to be the literal
+         `2026-11-23T00:00:00Z`, which was this week's Monday on the
+         Friday the stub was written — and stopped being it three
+         days later, when the calendar rolled over. From that Monday
+         on, the stub answered the current week's lookup with last
+         week's row, the follow-up came back empty, and the test
+         failed every Monday for a reason that had nothing to do with
+         the code it tests.
+
+         A test that depends on the real calendar is a test that goes
+         red on a date nobody chose. The fix is not a newer date: it
+         is asking the same question the service asks. */
       findUnique: async ({ where }: { where: { userId_semanaInicio: { semanaInicio: Date } } }) => {
         const pedida = where.userId_semanaInicio.semanaInicio.getTime();
-        const estaSemana = new Date('2026-11-23T00:00:00Z').getTime();
+        const estaSemana = inicioDeSemana(new Date(), 'America/Bogota').getTime();
         if (pedida < estaSemana) return opciones.anterior ?? null;
         return opciones.guardado ?? null;
       },
