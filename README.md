@@ -6,9 +6,16 @@
 
 Everything between those two points is this service.
 
-[Live](https://aicfes.deviego.xyz) ·
+[![CI](https://github.com/diegowritescode/aicfes-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/diegowritescode/aicfes-backend/actions/workflows/ci.yml)
+[![Live](https://img.shields.io/badge/live-aicfes.deviego.xyz-5643cf)](https://aicfes.deviego.xyz)
+[![Tests](https://img.shields.io/badge/tests-460-7a69ec)](src/)
+[![Decision records](https://img.shields.io/badge/decision%20records-37-34d399)](docs/adr)
+[![License](https://img.shields.io/badge/license-proprietary-555)](LICENSE)
+
+[**Live**](https://aicfes.deviego.xyz) ·
 [Web and Android client](https://github.com/diegowritescode/aicfes-frontend) ·
-[Whitepaper](https://github.com/diegowritescode/aicfes-whitepaper) ·
+[Architecture](docs/ARQUITECTURA.md) ·
+[Decisions](docs/adr) ·
 [Leer en español](README.es.md)
 
 </div>
@@ -40,6 +47,19 @@ it more nicely does not fix this. Checking its output does.
 ## How the boundary works
 
 Three layers, each answering one way the model fails.
+
+```mermaid
+flowchart TB
+    R["Request: area, difficulty"] --> G["Model generates<br/>under a strict JSON Schema"]
+    G --> S{"Shape"}
+    S -->|malformed| X1["Rejected<br/>raw output kept"]
+    S -->|valid| V["Verifier solves it again<br/>without the answer,<br/>the justification or<br/>the explanations"]
+    V --> C{"Same verdict?<br/>Unambiguous?<br/>Confident?"}
+    C -->|no| X2["Rejected<br/>raw output kept"]
+    C -->|yes| H{"Seen before?<br/>hash, then cosine<br/>distance on pgvector"}
+    H -->|duplicate| X3["Rejected"]
+    H -->|new| B[("Bank<br/>served again,<br/>least recently used first")]
+```
 
 **Shape** is handled by the API. The request carries a JSON Schema in
 strict mode, so generation is constrained to the item structure: a
@@ -117,6 +137,34 @@ numbers** — the weekly report reads figures the API computed, because a
 model asked to total a column will confidently get it wrong. And **what a
 minor can see about another minor is opt-in**, which is why the friend
 graph has its own privacy module rather than a flag on a row.
+
+## By the numbers
+
+- **460 tests**, including the normalizer — which decides what counts as
+  model output — and the dashboard maths, which decides what a learner is
+  told about their progress.
+- **37 decision records** in [`docs/adr`](docs/adr), each with its context,
+  the alternatives rejected, and what is lived with as a result.
+- **25 tables and their migrations**, verified in CI to build the schema
+  from scratch without drifting from `schema.prisma`.
+- **6 parametric SVG figure templates**: 1–4 KB each, each producing its own
+  text alternative from the same values.
+- **17,355 lines** of TypeScript across 16 modules.
+- **2 CI jobs**: verify and image, on every pull request.
+
+## Tech
+
+![NestJS](https://img.shields.io/badge/NestJS_10-E0234E?style=flat-square&logo=nestjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white)
+![pgvector](https://img.shields.io/badge/pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Zod](https://img.shields.io/badge/Zod-3E67B1?style=flat-square&logo=zod&logoColor=white)
+![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white)
+![Web Push](https://img.shields.io/badge/Web_Push-FF6F00?style=flat-square&logo=googlechrome&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Traefik](https://img.shields.io/badge/Traefik-24A1C1?style=flat-square&logo=traefikproxy&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
 
 ## Running it
 

@@ -6,9 +6,16 @@
 
 Todo lo que hay entre esos dos puntos es este servicio.
 
-[En vivo](https://aicfes.deviego.xyz) ·
+[![CI](https://github.com/diegowritescode/aicfes-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/diegowritescode/aicfes-backend/actions/workflows/ci.yml)
+[![En vivo](https://img.shields.io/badge/en%20vivo-aicfes.deviego.xyz-5643cf)](https://aicfes.deviego.xyz)
+[![Pruebas](https://img.shields.io/badge/pruebas-460-7a69ec)](src/)
+[![Decisiones](https://img.shields.io/badge/registros%20de%20decisi%C3%B3n-37-34d399)](docs/adr)
+[![Licencia](https://img.shields.io/badge/licencia-propietaria-555)](LICENSE)
+
+[**En vivo**](https://aicfes.deviego.xyz) ·
 [Cliente web y Android](https://github.com/diegowritescode/aicfes-frontend) ·
-[Whitepaper](https://github.com/diegowritescode/aicfes-whitepaper) ·
+[Arquitectura](docs/ARQUITECTURA.md) ·
+[Decisiones](docs/adr) ·
 [Read in English](README.md)
 
 </div>
@@ -41,6 +48,19 @@ Pedírselo con más amabilidad no lo arregla. Revisar su salida sí.
 ## Cómo funciona la frontera
 
 Tres capas, cada una responde a una forma en que el modelo falla.
+
+```mermaid
+flowchart TB
+    R["Petición: área, dificultad"] --> G["El modelo genera<br/>bajo un JSON Schema estricto"]
+    G --> S{"La forma"}
+    S -->|malformado| X1["Rechazado<br/>se guarda la salida cruda"]
+    S -->|válido| V["El verificador lo resuelve otra vez<br/>sin la respuesta,<br/>sin la justificación<br/>y sin las explicaciones"]
+    V --> C{"¿Mismo veredicto?<br/>¿Sin ambigüedad?<br/>¿Con confianza?"}
+    C -->|no| X2["Rechazado<br/>se guarda la salida cruda"]
+    C -->|sí| H{"¿Ya existía?<br/>hash, luego distancia<br/>cosenoidal en pgvector"}
+    H -->|repetido| X3["Rechazado"]
+    H -->|nuevo| B[("Banco<br/>se sirve otra vez,<br/>el menos usado primero")]
+```
 
 **La forma** la maneja la API. La petición lleva un JSON Schema en modo
 estricto, así que la generación queda restringida a la estructura del ítem:
@@ -120,6 +140,34 @@ Las preguntas salen del banco, así que empezar un simulacro es una consulta
 y no decenas de peticiones al modelo. La calificación reporta el acierto
 por área, la más floja primero, y las áreas bajo 70% se vuelven el plan de
 estudio.
+
+## En números
+
+- **460 pruebas**, incluyendo el normalizador —que decide qué cuenta como
+  salida del modelo— y las cuentas del tablero, que deciden qué se le dice
+  a un estudiante sobre su progreso.
+- **37 registros de decisión** en [`docs/adr`](docs/adr), cada uno con su
+  contexto, las alternativas rechazadas y con qué se queda uno viviendo.
+- **25 tablas y sus migraciones**, verificadas en CI para construir el
+  esquema desde cero sin desviarse de `schema.prisma`.
+- **6 plantillas SVG paramétricas** para las figuras: de 1 a 4 KB cada una,
+  y cada una produce su propio texto alternativo con los mismos valores.
+- **17.355 líneas** de TypeScript en 16 módulos.
+- **2 jobs de CI**: verify e image, en cada pull request.
+
+## Tecnología
+
+![NestJS](https://img.shields.io/badge/NestJS_10-E0234E?style=flat-square&logo=nestjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Prisma](https://img.shields.io/badge/Prisma-2D3748?style=flat-square&logo=prisma&logoColor=white)
+![pgvector](https://img.shields.io/badge/pgvector-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![Zod](https://img.shields.io/badge/Zod-3E67B1?style=flat-square&logo=zod&logoColor=white)
+![OpenAI](https://img.shields.io/badge/OpenAI-412991?style=flat-square&logo=openai&logoColor=white)
+![Web Push](https://img.shields.io/badge/Web_Push-FF6F00?style=flat-square&logo=googlechrome&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?style=flat-square&logo=docker&logoColor=white)
+![Traefik](https://img.shields.io/badge/Traefik-24A1C1?style=flat-square&logo=traefikproxy&logoColor=white)
+![GitHub Actions](https://img.shields.io/badge/GitHub_Actions-2088FF?style=flat-square&logo=githubactions&logoColor=white)
 
 ## Correrlo
 
