@@ -441,6 +441,21 @@ export class DuelosService {
       this.prisma.duelo.count({
         where: {
           estado: { in: ['pendiente', 'en_curso'] },
+          /* Still open, and not yet expired.
+
+             The expiry was written at creation and then never read
+             again by anything that decides. The consequence,
+             reported from a browser and reproduced: a duel nobody
+             answered expires, and from that moment the challenger
+             can never challenge that person again. The list shows
+             the duel as «sin responder todavía» with no way to
+             close it, and this counter keeps it as an open duel
+             forever. There is no way out from inside the app.
+
+             `estado` alone is not «open». A row keeps saying
+             `pendiente` after its deadline because nothing sweeps
+             it; the deadline is the second half of the fact. */
+          expiraEn: { gt: new Date() },
           OR: [
             { retadorId: userId, rivalId },
             { retadorId: rivalId, rivalId: userId },
