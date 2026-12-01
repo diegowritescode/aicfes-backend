@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { PushService } from '../push/push.service';
 import { PrismaService } from '../persistence/prisma.service';
 import { esVisibleEnBusqueda } from './model/alias';
 
@@ -24,7 +25,32 @@ const MAXIMO_DE_AMIGOS = 100;
  */
 @Injectable()
 export class AmigosService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    /* Notifications. The permission check is inside `enviar`. */
+    private readonly push: PushService,
+  ) {}
+
+  /**
+   * Tell somebody a request is waiting.
+   *
+   * Both paths into «pendiente» use this — a fresh request and a
+   * re-request on a row that was declined before. They produce the
+   * same state for the person receiving it, so telling them in one
+   * case and not the other would be arbitrary.
+   */
+  private async avisarDeSolicitud(dePidio: string, paraId: string) {
+    const quien = await this.prisma.user.findUnique({
+      where: { id: dePidio },
+      select: { alias: true },
+    });
+    await this.push.enviar(paraId, 'amigos', {
+      titulo: 'Solicitud de amistad',
+      cuerpo: `${quien?.alias ?? 'Alguien'} quiere ser tu amigo.`,
+      url: '/amigos',
+      etiqueta: 'amigos',
+    });
+  }
 
   /** Everyone this learner is connected to, and the requests pending. */
   async mios(userId: string) {
@@ -155,6 +181,7 @@ export class AmigosService {
         where: { id: yaHay.id },
         data: { estado: 'pendiente', pidioId: userId, recibioId: otroId, resueltaEn: null },
       });
+      await this.avisarDeSolicitud(userId, otroId);
       return { ok: true as const, data: { estado: 'pendiente' } };
     }
 
@@ -162,6 +189,7 @@ export class AmigosService {
       data: { pidioId: userId, recibioId: otroId },
     });
 
+    await this.avisarDeSolicitud(userId, otroId);
     return { ok: true as const, data: { estado: 'pendiente' } };
   }
 

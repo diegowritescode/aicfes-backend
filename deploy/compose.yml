@@ -70,6 +70,15 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MODERACION_CORREO: ${MODERACION_CORREO:-}
       CORREO_REMITENTE: ${CORREO_REMITENTE:-}
+      # Web push. Optional with `:-`, like the moderation and email
+      # secrets above: without them `PushService.configurado` is
+      # false, nothing is sent, and `/api/push/config` says so, so
+      # the settings screen hides the switches instead of offering
+      # one that cannot work. Generated on the server; the private
+      # one has never left it.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
     healthcheck:
       test:
         - CMD-SHELL

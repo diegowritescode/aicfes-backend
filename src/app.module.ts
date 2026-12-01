@@ -12,6 +12,8 @@ import { TimeTrialModule } from './time-trial/time-trial.module';
 import { DuelosModule } from './duelos/duelos.module';
 import { TutoriaModule } from './tutoria/tutoria.module';
 import { InformeModule } from './informe/informe.module';
+import { PushModule } from './push/push.module';
+import { ScheduleModule } from '@nestjs/schedule';
 import { FeedbackModule } from './feedback/feedback.module';
 
 @Module({
@@ -29,6 +31,9 @@ import { FeedbackModule } from './feedback/feedback.module';
     TutoriaModule,
     FeedbackModule,
     InformeModule,
+    PushModule,
+    /* The hourly reminder sweep lives in PushModule and needs this. */
+    ScheduleModule.forRoot(),
   ],
 })
 export class AppModule {}

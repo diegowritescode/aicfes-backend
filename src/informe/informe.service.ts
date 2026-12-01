@@ -184,6 +184,19 @@ export class InformeService {
     });
   }
 
+  /* No push notification here, deliberately, though the weekly
+     report was on the list of things to notify about.
+ 
+     This method runs because somebody opened `/informe` and the
+     week's report did not exist yet — it is generated on demand, not
+     by a scheduled job. Telling a learner «tu informe está listo»
+     while they are looking at it is noise, and it is the only moment
+     this code has to tell them from.
+ 
+     Notifying about the report needs a weekly sweep that generates
+     it ahead of time, which is a different feature: it would spend
+     model credits for every learner every week whether they read it
+     or not. Worth doing, worth deciding separately. */
   private async generar(
     userId: string,
     semanaInicio: Date,
