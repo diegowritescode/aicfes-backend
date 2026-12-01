@@ -28,10 +28,9 @@ los que el modelo hace mal.
 Lo interesante no es la generación. Es la frontera. Generar es una
 petición; decidir qué pasa es el producto.
 
-**Stack** — NestJS · TypeScript · PostgreSQL · Prisma · pgvector · Zod ·
-OpenAI
-**Tamaño** — 17.355 líneas de TypeScript, 460 pruebas, 25 tablas, 37 ADRs
-**Estado** — en producción en [aicfes.deviego.xyz](https://aicfes.deviego.xyz)
+- **Stack** — NestJS · TypeScript · PostgreSQL · Prisma · pgvector · Zod · OpenAI
+- **Tamaño** — 17.355 líneas de TypeScript, 460 pruebas, 25 tablas, 37 ADRs
+- **Estado** — en producción en [aicfes.deviego.xyz](https://aicfes.deviego.xyz)
 
 ## El problema
 

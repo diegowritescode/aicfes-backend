@@ -28,10 +28,9 @@ and refuses the ones the model gets wrong.
 The interesting part is not the generation. It is the boundary. Generation
 is one request; deciding what is allowed through is the product.
 
-**Stack** — NestJS · TypeScript · PostgreSQL · Prisma · pgvector · Zod ·
-OpenAI
-**Scale** — 17,355 lines of TypeScript, 460 tests, 25 tables, 37 ADRs
-**Status** — in production at [aicfes.deviego.xyz](https://aicfes.deviego.xyz)
+- **Stack** — NestJS · TypeScript · PostgreSQL · Prisma · pgvector · Zod · OpenAI
+- **Scale** — 17,355 lines of TypeScript, 460 tests, 25 tables, 37 ADRs
+- **Status** — in production at [aicfes.deviego.xyz](https://aicfes.deviego.xyz)
 
 ## The problem
 
