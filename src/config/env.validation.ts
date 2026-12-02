@@ -21,6 +21,13 @@ const envSchema = z.object({
   MAX_RETRIES: z.string().default('2'),
   BODY_LIMIT: z.string().default('1mb'),
   CORS_ORIGIN: z.string().default('*'),
+  /* The day's OpenAI spend, in USD, above which an alert email is sent
+     to MODERACION_CORREO. Optional: no value, no alert. */
+  GASTO_ALERTA_USD: z.string().optional(),
+  /* Where the verification link points — the client's origin. The email
+     links to `${APP_URL}/verificar?token=…`. */
+  APP_URL: z.string().optional(),
+  VERIFICACION_EXPIRA_DIAS: z.string().optional(),
   /* Optional, and the moderation routes are closed when it is absent
      rather than open. Set on the server over SSH like the other
      secrets. */

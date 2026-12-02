@@ -95,8 +95,14 @@ model User {
   planHasta          DateTime?
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
+  /// When the learner confirmed their email. Null until they click the
+  /// link; login is refused while it is null, so a registration cannot
+  /// be used until the address is proven to belong to whoever registered
+  /// — which is what stops a script from minting usable accounts in bulk.
+  emailVerificadoEn  DateTime?
   studySessions      StudySession[]
   generationRequests GenerationRequest[]
+  verificaciones     VerificacionEmail[]
   xpEvents           XPEvent[]
   missionProgress    MissionProgress[]
   refreshTokens      RefreshToken[]
@@ -436,6 +442,21 @@ model RefreshToken {
   createdAt DateTime  @default(now())
 
   @@index([userId, expiresAt])
+}
+
+/// A one-time token emailed on registration; clicking its link proves
+/// the address and verifies the account. Only the hash is stored, like
+/// RefreshToken, so a database read does not hand over working links.
+model VerificacionEmail {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  usadoEn   DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
 }
 
 // Generation request metadata

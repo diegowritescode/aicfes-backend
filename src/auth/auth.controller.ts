@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query, Req, Res } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
@@ -183,12 +183,21 @@ export class AuthController {
       };
     }
 
-    this.setRefreshCookie(res, result.data.refreshToken, result.data.refreshTokenExpiresAt);
-    this.setAccessCookie(res, result.data.token, result.data.expiresIn);
+    /* With verification on, registration issues no session: the account
+       exists but is unusable until the emailed link is clicked. No token
+       comes back, so there is nothing to set cookies from — the client
+       reads `verificacionPendiente` and shows "check your email". */
+    const datos = result.data;
+    if (!tieneSesion(datos)) {
+      return { ok: true, data: datos, meta: {} };
+    }
+
+    this.setRefreshCookie(res, datos.refreshToken, datos.refreshTokenExpiresAt);
+    this.setAccessCookie(res, datos.token, datos.expiresIn);
 
     return {
       ok: true,
-      data: this.cuerpoDeSesion(result.data, this.esClienteNativo(req)),
+      data: this.cuerpoDeSesion(datos, this.esClienteNativo(req)),
       meta: {},
     };
   }
@@ -336,4 +345,58 @@ export class AuthController {
 
     return { ok: true, data: { cerrada: true }, meta: {} };
   }
+
+  /**
+   * Confirms an account from the token in the verification email.
+   *
+   * The email links to the client's /verificar?token=… page, which posts
+   * the token here. On success this issues the session the registration
+   * withheld — cookies for the browser, token in the body for native —
+   * so the learner lands signed in. Throttled: the token is unguessable,
+   * but there is no reason to allow a burst.
+   */
+  @Throttle({ default: { ttl: 60_000, limit: 20 } })
+  @Post('verificar')
+  @ApiOperation({ summary: 'Verify email', description: 'Confirms the account from the emailed token and issues a session.' })
+  async verificar(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body?: { token?: string },
+  ) {
+    const token = typeof body?.token === 'string' ? body.token.trim() : '';
+    if (!token) {
+      return { ok: false, error: { code: 'TOKEN_REQUERIDO', message: 'Falta el token de verificación.' }, meta: {} };
+    }
+
+    const result = await this.authService.verificar(token);
+    if (!result.ok) {
+      return { ...result, meta: {} };
+    }
+
+    this.setRefreshCookie(res, result.data.refreshToken, result.data.refreshTokenExpiresAt);
+    this.setAccessCookie(res, result.data.token, result.data.expiresIn);
+
+    return {
+      ok: true,
+      data: this.cuerpoDeSesion(result.data, this.esClienteNativo(req)),
+      meta: {},
+    };
+  }
+}
+
+/** Narrows a register/verify result to the shape that carries a session.
+ *  A `verificacionPendiente` result has no token and must not have
+ *  cookies set from it. */
+interface DatosSesion {
+  userId: string;
+  email: string;
+  timezone: string;
+  token: string;
+  tokenType: string;
+  expiresIn: string;
+  refreshToken: string;
+  refreshTokenExpiresAt: string;
+}
+function tieneSesion(datos: { token?: string | undefined }): datos is DatosSesion {
+  return typeof datos.token === 'string' && datos.token.length > 0;
 }
