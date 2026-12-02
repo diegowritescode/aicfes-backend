@@ -1,4 +1,4 @@
-import type { Plantilla, ValidacionFigura } from './types';
+import { esc, type Plantilla, type ValidacionFigura } from './types';
 
 /**
  * A right triangle with its sides labelled.
@@ -109,7 +109,7 @@ export const trianguloRectangulo: Plantilla<TrianguloParams> = {
     }
 
     const etiqueta = (x: number, y: number, texto: string, anchor = 'middle') =>
-      `<text x="${x}" y="${y}" font-size="15" fill="#0f172a" text-anchor="${anchor}" font-family="system-ui, sans-serif">${texto}</text>`;
+      `<text x="${x}" y="${y}" font-size="15" fill="#0f172a" text-anchor="${anchor}" font-family="system-ui, sans-serif">${esc(texto)}</text>`;
 
     piezas.push(etiqueta(x0 + b / 2, y0 + 24, p.etiquetaBase ?? String(p.base)));
     piezas.push(etiqueta(x0 - 12, y0 - a / 2, p.etiquetaAltura ?? String(p.altura), 'end'));
@@ -124,7 +124,7 @@ export const trianguloRectangulo: Plantilla<TrianguloParams> = {
 
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" width="100%">`,
-      `<title>${this.describir(p)}</title>`,
+      `<title>${esc(this.describir(p))}</title>`,
       ...piezas,
       '</svg>',
     ].join('');

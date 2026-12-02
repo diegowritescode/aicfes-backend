@@ -1,4 +1,5 @@
 import { Body, Controller, Post, Req, Res } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { ApiBody, ApiOperation, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { RegisterSchema } from './dto/register.schema';
@@ -139,6 +140,9 @@ export class AuthController {
     }
   }
 
+  /* Account creation is rare for a real user and the lever an abuser
+     pulls to multiply the OpenAI quota by N. Five per hour per IP. */
+  @Throttle({ default: { ttl: 3600_000, limit: 5 } })
   @Post('register')
   @ApiOperation({ summary: 'Register user' })
   @ApiBody({
@@ -189,6 +193,8 @@ export class AuthController {
     };
   }
 
+  /* Brute-force brake: ten attempts a minute per IP. */
+  @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post('login')
   @ApiOperation({ summary: 'Login user' })
   @ApiBody({
@@ -238,6 +244,7 @@ export class AuthController {
     };
   }
 
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
   @Post('refresh')
   @ApiOperation({ summary: 'Refresh access token' })
   @ApiResponse({ status: 200, description: 'New access token issued.' })

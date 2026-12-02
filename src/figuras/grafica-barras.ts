@@ -1,4 +1,4 @@
-import type { Plantilla, ValidacionFigura } from './types';
+import { esc, type Plantilla, type ValidacionFigura } from './types';
 
 /**
  * A bar chart with labelled axes.
@@ -97,7 +97,7 @@ export const graficaBarras: Plantilla<BarrasParams> = {
         );
       }
       piezas.push(
-        `<text x="${(x + anchoBarra / 2).toFixed(1)}" y="${H - PAD_B + 20}" font-size="12" fill="#334155" text-anchor="middle">${d.etiqueta}</text>`,
+        `<text x="${(x + anchoBarra / 2).toFixed(1)}" y="${H - PAD_B + 20}" font-size="12" fill="#334155" text-anchor="middle">${esc(d.etiqueta)}</text>`,
       );
     });
 
@@ -109,18 +109,18 @@ export const graficaBarras: Plantilla<BarrasParams> = {
 
     if (p.tituloEjeX) {
       piezas.push(
-        `<text x="${PAD_L + anchoUtil / 2}" y="${H - 8}" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="600">${p.tituloEjeX}</text>`,
+        `<text x="${PAD_L + anchoUtil / 2}" y="${H - 8}" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="600">${esc(p.tituloEjeX)}</text>`,
       );
     }
     if (p.tituloEjeY) {
       piezas.push(
-        `<text x="14" y="${PAD_T + altoUtil / 2}" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="600" transform="rotate(-90 14 ${PAD_T + altoUtil / 2})">${p.tituloEjeY}</text>`,
+        `<text x="14" y="${PAD_T + altoUtil / 2}" font-size="12.5" fill="#0f172a" text-anchor="middle" font-weight="600" transform="rotate(-90 14 ${PAD_T + altoUtil / 2})">${esc(p.tituloEjeY)}</text>`,
       );
     }
 
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" width="100%" font-family="system-ui, sans-serif">`,
-      `<title>${this.describir(p)}</title>`,
+      `<title>${esc(this.describir(p))}</title>`,
       ...piezas,
       '</svg>',
     ].join('');

@@ -1,6 +1,11 @@
 import { z } from 'zod';
 
 const envSchema = z.object({
+  /* An enum, not a free string: a misspelled value (`prod`, `Production`)
+     must fail at boot rather than fall through to `development`, which is
+     what decides whether Swagger is public and whether the session
+     cookies carry the `Secure` flag. */
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().default('gpt-5-mini'),
   OPENAI_TIMEOUT_MS: z.string().default('180000'),

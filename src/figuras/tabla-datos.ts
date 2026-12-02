@@ -1,4 +1,4 @@
-import type { Plantilla, ValidacionFigura } from './types';
+import { esc, type Plantilla, type ValidacionFigura } from './types';
 
 /**
  * A data table.
@@ -134,14 +134,5 @@ export const tablaDatos: Plantilla<TablaParams> = {
     return `${p.titulo ? p.titulo + '. ' : ''}Tabla con columnas ${cabecera}. ${cuerpo}.`;
   },
 };
-
-/** Cell text is data, so it cannot be trusted to be markup-safe. */
-function esc(s: string): string {
-  return s
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
-}
 
 export default tablaDatos;

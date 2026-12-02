@@ -1,4 +1,4 @@
-import type { Plantilla, ValidacionFigura } from './types';
+import { esc, type Plantilla, type ValidacionFigura } from './types';
 
 /**
  * A line chart: one quantity against another.
@@ -151,19 +151,19 @@ export const graficaLineas: Plantilla<LineasParams> = {
 
     if (p.tituloEjeX) {
       piezas.push(
-        `<text x="${PAD_L + ancho / 2}" y="${H - 8}" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="600">${p.tituloEjeX}</text>`,
+        `<text x="${PAD_L + ancho / 2}" y="${H - 8}" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="600">${esc(p.tituloEjeX)}</text>`,
       );
     }
     if (p.tituloEjeY) {
       const cy = PAD_T + alto / 2;
       piezas.push(
-        `<text x="13" y="${cy}" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="600" transform="rotate(-90 13 ${cy})">${p.tituloEjeY}</text>`,
+        `<text x="13" y="${cy}" font-size="11.5" fill="#0f172a" text-anchor="middle" font-weight="600" transform="rotate(-90 13 ${cy})">${esc(p.tituloEjeY)}</text>`,
       );
     }
 
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" width="100%" font-family="system-ui, sans-serif">`,
-      `<title>${this.describir(p)}</title>`,
+      `<title>${esc(this.describir(p))}</title>`,
       ...piezas,
       '</svg>',
     ].join('');
