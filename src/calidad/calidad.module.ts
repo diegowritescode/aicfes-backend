@@ -7,6 +7,8 @@ import { ErrorDelDiaService } from './error-del-dia.service';
 import { RepasoService } from './repaso.service';
 import { SemanaRealService } from './semana-real.service';
 import { PersistenceModule } from '../persistence/persistence.module';
+import { GastoController } from './gasto.controller';
+import { ModeracionGuard } from '../common/guards/moderacion.guard';
 
 /**
  * Measurement lives in its own module because both the generator and
@@ -15,7 +17,8 @@ import { PersistenceModule } from '../persistence/persistence.module';
  */
 @Module({
   imports: [PersistenceModule],
-  providers: [CalidadService, CostosService, CuotaService, DebilidadesService, ErrorDelDiaService, RepasoService, SemanaRealService],
+  controllers: [GastoController],
+  providers: [CalidadService, CostosService, CuotaService, DebilidadesService, ErrorDelDiaService, RepasoService, SemanaRealService, ModeracionGuard],
   exports: [CalidadService, CostosService, CuotaService, DebilidadesService, ErrorDelDiaService, RepasoService, SemanaRealService],
 })
 export class CalidadModule {}

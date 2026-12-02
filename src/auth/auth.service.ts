@@ -61,6 +61,34 @@ export class AuthService {
     });
   }
 
+  /**
+   * Ends a session: revokes the presented refresh token so it can never
+   * be exchanged again.
+   *
+   * There was no logout at all — `revokeRefreshToken` was reached only
+   * during rotation — so a token on a lost or shared device stayed valid
+   * for its full 30-day window, renewable indefinitely, with nothing the
+   * learner could do to stop it. Revoking is idempotent: an unknown or
+   * already-revoked token is a no-op, and logout always reports success
+   * so it cannot be used to probe which tokens are live.
+   */
+  async logout(rawToken: string | null | undefined): Promise<void> {
+    if (!rawToken) return;
+    await this.revokeRefreshToken(this.hashRefreshToken(rawToken));
+  }
+
+  /**
+   * Ends every session for one account — "sign out of all devices".
+   * Revokes all of the learner's live refresh tokens at once, for when a
+   * device is lost rather than simply logged out of.
+   */
+  async logoutTodos(userId: string): Promise<void> {
+    await this.prisma.refreshToken.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  }
+
   async register(input: RegisterInput) {
     const existing = await this.prisma.user.findFirst({
       where: { email: input.email },

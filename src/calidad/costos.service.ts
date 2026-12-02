@@ -261,6 +261,35 @@ export class CostosService {
       }))
       .sort((a, b) => b.dolares - a.dolares);
   }
+
+  /**
+   * The learners who cost the most over a window, most first.
+   *
+   * This is the view that catches abuse while it happens: a script that
+   * created many accounts shows up as a cluster of users each near the
+   * daily cap, and one account far above the rest is a leak. Nothing read
+   * the cost tables before, so the first sign of a drained balance was
+   * the invoice — this is what makes it visible in the app instead.
+   */
+  async topGastadores(
+    desde: Date,
+    limite = 20,
+  ): Promise<Array<{ userId: string; dolares: number; peticiones: number }>> {
+    const filas = await this.prisma.consumoLlm.groupBy({
+      by: ['userId'],
+      where: { userId: { not: null }, createdAt: { gte: desde } },
+      _sum: { costoMilicent: true },
+      _count: { _all: true },
+    });
+    return filas
+      .map((f) => ({
+        userId: f.userId as string,
+        dolares: (f._sum.costoMilicent ?? 0) / 100_000,
+        peticiones: f._count._all,
+      }))
+      .sort((a, b) => b.dolares - a.dolares)
+      .slice(0, Math.max(1, Math.min(limite, 100)));
+  }
 }
 
 export default CostosService;

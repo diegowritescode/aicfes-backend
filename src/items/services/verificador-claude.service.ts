@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import Anthropic from '@anthropic-ai/sdk';
 import type { Verdict } from './answer-verifier.service';
+import { CostosService } from '../../calidad/costos.service';
 
 /**
  * Solves an item with a model from a different family than the one that
@@ -41,7 +42,10 @@ export class VerificadorClaudeService {
   private readonly log = new Logger(VerificadorClaudeService.name);
   private readonly client: Anthropic | null;
 
-  constructor(private readonly config: ConfigService) {
+  constructor(
+    private readonly config: ConfigService,
+    private readonly costos: CostosService,
+  ) {
     const key = this.config.get<string>('ANTHROPIC_API_KEY');
     this.client = key ? new Anthropic({ apiKey: key }) : null;
     if (!key) {
@@ -53,11 +57,12 @@ export class VerificadorClaudeService {
     return this.client !== null;
   }
 
-  async resolver(prompt: string): Promise<Verdict> {
+  async resolver(prompt: string, userId?: string | null): Promise<Verdict> {
     if (!this.client) throw new Error('Anthropic client not configured');
 
+    const modelo = this.config.get('ANTHROPIC_VERIFIER_MODEL') ?? 'claude-opus-5-5';
     const resp = await this.client.messages.create({
-      model: this.config.get('ANTHROPIC_VERIFIER_MODEL') ?? 'claude-opus-5-5',
+      model: modelo,
       max_tokens: 2048,
       system: SISTEMA,
       messages: [{ role: 'user', content: prompt }],
@@ -70,6 +75,21 @@ export class VerificadorClaudeService {
         },
       },
     } as Parameters<Anthropic['messages']['create']>[0]);
+
+    /* Record the spend. This is the most expensive call per item
+       (claude-opus-5-5) and it ran its own SDK client, so its cost never
+       reached the quota — the day's spend was systematically
+       under-counted whenever ANTHROPIC_API_KEY was set and this path was
+       preferred over the OpenAI fallback. Anthropic reports usage as
+       input/output tokens. */
+    const usage = (resp as { usage?: { input_tokens?: number; output_tokens?: number } }).usage;
+    await this.costos.registrar({
+      userId: userId ?? null,
+      operacion: 'verificar',
+      modelo,
+      tokensEntrada: usage?.input_tokens ?? 0,
+      tokensSalida: usage?.output_tokens ?? 0,
+    });
 
     const bloque = (resp as { content?: Array<{ type: string; text?: string }> }).content?.find(
       (b) => b.type === 'text',

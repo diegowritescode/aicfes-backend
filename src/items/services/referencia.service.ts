@@ -3,6 +3,7 @@ import { ConfigService } from '@nestjs/config';
 import OpenAI from 'openai';
 import { PrismaService } from '../../persistence/prisma.service';
 import { hashQuestion } from '../../common/question-hash';
+import { CostosService } from '../../calidad/costos.service';
 
 /**
  * Real items from the official booklets, retrieved as examples.
@@ -36,6 +37,7 @@ export class ReferenciaService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly costos: CostosService,
   ) {
     this.client = new OpenAI({ apiKey: this.config.get<string>('OPENAI_API_KEY') });
   }
@@ -48,6 +50,17 @@ export class ReferenciaService {
     });
     const vector = resp.data[0]?.embedding;
     if (!vector) throw new Error('embedding request returned no vector');
+    /* Record the spend — one reference embedding per generation request.
+       Not attributed to a learner (userId does not reach here); counted
+       in the global spend so the day's total is honest. */
+    const usage = (resp as { usage?: { prompt_tokens?: number } }).usage;
+    await this.costos.registrar({
+      userId: null,
+      operacion: 'embedding',
+      modelo: EMBEDDING_MODEL,
+      tokensEntrada: usage?.prompt_tokens ?? 0,
+      tokensSalida: 0,
+    });
     return vector;
   }
 

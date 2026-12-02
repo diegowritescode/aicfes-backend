@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import { PrismaService } from '../../persistence/prisma.service';
 import type { Item } from '../schemas/item.schema';
 import { hashQuestion, normaliseQuestion } from '../../common/question-hash';
+import { CostosService } from '../../calidad/costos.service';
 
 /**
  * The bank of verified items.
@@ -29,6 +30,7 @@ export class ItemBankService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
+    private readonly costos: CostosService,
   ) {
     this.client = new OpenAI({ apiKey: this.config.get<string>('OPENAI_API_KEY') });
   }
@@ -50,6 +52,19 @@ export class ItemBankService {
     });
     const vector = resp.data[0]?.embedding;
     if (!vector) throw new Error('embedding request returned no vector');
+    /* Record the embedding spend. userId does not reach this method, so
+       it is attributed to no learner — enough for the global spend view,
+       not for a per-user charge. Embeddings are cheap, but there are up
+       to two per generated item, so leaving them unrecorded understated
+       the day's real cost. */
+    const usage = (resp as { usage?: { prompt_tokens?: number } }).usage;
+    await this.costos.registrar({
+      userId: null,
+      operacion: 'embedding',
+      modelo: EMBEDDING_MODEL,
+      tokensEntrada: usage?.prompt_tokens ?? 0,
+      tokensSalida: 0,
+    });
     return vector;
   }
 

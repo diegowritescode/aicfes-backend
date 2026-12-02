@@ -57,6 +57,7 @@ export class OpenaiService {
       // turns every failure into the same unactionable 500.
       const detail = error instanceof Error ? error.message : String(error);
       this.log.error(`OpenAI request failed: ${detail}`);
+      this.registrarFallo(operacion, model, error, userId);
       throw new HttpException(
         `OpenAI request failed: ${detail}`,
         HttpStatus.BAD_GATEWAY,
@@ -78,6 +79,35 @@ export class OpenaiService {
       modelo,
       tokensEntrada: usage?.input_tokens ?? 0,
       tokensSalida: usage?.output_tokens ?? 0,
+      exito: true,
+    });
+  }
+
+  /**
+   * Records a failed attempt, marked `exito: false`.
+   *
+   * A provider error after the input was sent still costs input tokens,
+   * and a learner forcing repeated parse failures is a cheap denial-of-
+   * wallet that left no trace, because the cost row was written only on
+   * success. The error rarely carries usage, so the token counts are
+   * what the error gives or zero — the value is the row's existence and
+   * its `exito: false`, so a burst of failures is visible as itself and
+   * not mistaken for nothing happening.
+   */
+  private registrarFallo(
+    operacion: Operacion,
+    modelo: string,
+    error: unknown,
+    userId?: string | null,
+  ): void {
+    const usage = (error as { usage?: { input_tokens?: number; output_tokens?: number } })?.usage;
+    void this.costos.registrar({
+      userId: userId ?? null,
+      operacion,
+      modelo,
+      tokensEntrada: usage?.input_tokens ?? 0,
+      tokensSalida: usage?.output_tokens ?? 0,
+      exito: false,
     });
   }
 
@@ -126,6 +156,7 @@ export class OpenaiService {
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       this.log.error(`Structured request failed: ${detail}`);
+      this.registrarFallo(request.operacion ?? 'generar', model, error, userId);
       throw new HttpException(
         `OpenAI structured request failed: ${detail}`,
         HttpStatus.BAD_GATEWAY,

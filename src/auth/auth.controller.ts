@@ -288,4 +288,52 @@ export class AuthController {
       meta: {},
     };
   }
+
+  /**
+   * Ends the session. Revokes the refresh token so it can never be
+   * exchanged again, and clears both cookies.
+   *
+   * There was no logout before, so a token on a lost or shared phone
+   * stayed valid for 30 days with nothing the learner could do. Pass
+   * `{ todos: true }` to end every session for the account at once —
+   * "sign out of all devices". Always answers ok, even with no token, so
+   * it cannot be used to probe which tokens are live, and so a client
+   * can call it to clear local state without needing a valid session.
+   */
+  @Throttle({ default: { ttl: 60_000, limit: 30 } })
+  @Post('logout')
+  @ApiOperation({ summary: 'Log out', description: 'Revokes the refresh token and clears the session cookies.' })
+  async logout(
+    @Req() req: Request,
+    @Res({ passthrough: true }) res: Response,
+    @Body() body?: { refreshToken?: string; todos?: boolean },
+  ) {
+    const refreshCookieName = this.config.get<string>('REFRESH_COOKIE_NAME') || 'refresh_token';
+    const accessCookieName = this.config.get<string>('ACCESS_COOKIE_NAME') || 'access_token';
+    const delCuerpo = typeof body?.refreshToken === 'string' ? body.refreshToken.trim() : '';
+    const refreshToken = this.parseCookie(req, refreshCookieName) || delCuerpo || null;
+
+    if (body?.todos) {
+      /* End every session for the account. Needs a verified identity,
+         which AuthUserMiddleware has already put on the request from the
+         access token or cookie. Without one, fall back to revoking just
+         the presented token — a lost-device logout still works from the
+         token alone. */
+      const userId = typeof (req as any).userId === 'string' ? (req as any).userId : null;
+      if (userId) {
+        await this.authService.logoutTodos(userId);
+      } else {
+        await this.authService.logout(refreshToken);
+      }
+    } else {
+      await this.authService.logout(refreshToken);
+    }
+
+    /* Clear both cookies on the same paths they were set with, or the
+       browser keeps sending a cookie whose server-side token is dead. */
+    res.clearCookie(refreshCookieName, { path: '/api/auth' });
+    res.clearCookie(accessCookieName, { path: '/' });
+
+    return { ok: true, data: { cerrada: true }, meta: {} };
+  }
 }
