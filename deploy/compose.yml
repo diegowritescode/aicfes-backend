@@ -79,6 +79,20 @@ services:
       VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      # Where the verification email link points — the client's origin.
+      # The email links to ${APP_URL}/verificar?token=…. Unset falls back
+      # to https://aicfes.deviego.xyz in code, so it is safe to omit, but
+      # set it explicitly so a staging deploy does not email prod links.
+      APP_URL: ${APP_URL:-}
+      # How long an email verification link stays valid, in days. Unset
+      # means the code's default (2). Declared here because .env alone
+      # reaches nothing, like every secret above.
+      VERIFICACION_EXPIRA_DIAS: ${VERIFICACION_EXPIRA_DIAS:-}
+      # The day's OpenAI spend, in dollars, above which an alert email
+      # goes to MODERACION_CORREO once that day. Unset means no alert —
+      # so a quota drain runs unseen until the bill. Set it to a number
+      # a little above a normal day's spend to be told within the hour.
+      GASTO_ALERTA_USD: ${GASTO_ALERTA_USD:-}
     healthcheck:
       test:
         - CMD-SHELL
