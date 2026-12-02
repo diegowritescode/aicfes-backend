@@ -170,6 +170,7 @@ export class TimeTrialService {
       tema: section.tema,
       plantilla: section.plantilla,
       n: section.n,
+      userId: section.userId ?? null,
     });
 
     const result = await this.generator.generate(

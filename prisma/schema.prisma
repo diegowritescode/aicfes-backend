@@ -96,6 +96,7 @@ model User {
   createdAt          DateTime          @default(now())
   updatedAt          DateTime          @updatedAt
   studySessions      StudySession[]
+  generationRequests GenerationRequest[]
   xpEvents           XPEvent[]
   missionProgress    MissionProgress[]
   refreshTokens      RefreshToken[]
@@ -441,6 +442,13 @@ model RefreshToken {
 model GenerationRequest {
   id                   String           @id @default(cuid())
   requestId            String           @unique
+  /// Who asked for this generation. Null on rows created before the
+  /// column existed, and on system-initiated generation that belongs to
+  /// no learner. The request-detail route filters by this so one learner
+  /// cannot read another's generated items by id — before it existed the
+  /// only guard was a 24h TTL, which is not ownership.
+  userId               String?
+  user                 User?            @relation(fields: [userId], references: [id], onDelete: SetNull)
   area                 Area
   dificultad           Dificultad
   tema                 String?
@@ -460,6 +468,7 @@ model GenerationRequest {
   @@index([status])
   @@index([parseStatus])
   @@index([createdAt])
+  @@index([userId])
 }
 
 // Generated item (each question/item from AI)
