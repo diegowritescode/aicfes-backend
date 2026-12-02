@@ -34,9 +34,20 @@ export class CuotaGuard implements CanActivate {
        Before this, every call fell through to the `'gratis'` default
        and a paying learner got the free allowance. */
     const plan = await this.cuota.planDe(userId);
-    const estado = await this.cuota.puedeGenerar(userId, pedidas, plan);
+    /* Reserve the estimated cost inside a transaction rather than only
+       reading the spend: a bare read lets concurrent requests all see
+       the same `gastado` and all pass, overrunning the cap by the number
+       of requests fired in the model-call window. The reservation id is
+       stashed on the request so the interceptor releases it once the
+       real cost is recorded. */
+    const { permitido, reservaId, estado } = await this.cuota.reservarGeneracion(
+      userId,
+      pedidas,
+      plan,
+    );
+    req.reservaCuotaId = reservaId;
 
-    if (!estado.permitido) {
+    if (!permitido) {
       this.log.log(
         `Cuota agotada para ${userId}: ${estado.gastado.toFixed(4)} de ${estado.tope} USD`,
       );

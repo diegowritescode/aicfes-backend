@@ -40,3 +40,8 @@ Thumbs.db
 # Server
 server.log
 nohup.out
+
+# Secrets that the .env.*.local glob does not catch (audit, dic 2026)
+.env.production
+*credenciales*
+.claves*

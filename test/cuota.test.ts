@@ -26,6 +26,15 @@ function servicio(opciones: {
       if (opciones.falla) throw new Error('base de datos caída');
       return { dolares: opciones.gastado, peticiones: 1 };
     },
+    /* Mirrors the real reservation: the hold fits only if the estimate
+       plus what is already spent stays under the cap. The guard now
+       reserves rather than only reading, so the stub answers the same
+       question the transaction does. */
+    reservar: async (p: { costoMilicent: number; topeMilicent: number }) => {
+      const gastadoMilicent = Math.round(opciones.gastado * 100_000);
+      return gastadoMilicent + p.costoMilicent <= p.topeMilicent ? 'res-test' : null;
+    },
+    liberarReserva: async () => {},
   };
   const config = {
     get: (clave: string) => {

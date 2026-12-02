@@ -1,7 +1,9 @@
 import { Module } from '@nestjs/common';
-import { APP_GUARD } from '@nestjs/core';
+import { APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { ThrottlerModule, ThrottlerGuard } from '@nestjs/throttler';
 import { ConfigModule } from '@nestjs/config';
+import { CalidadModule } from './calidad/calidad.module';
+import { LiberarReservaInterceptor } from './common/interceptors/liberar-reserva.interceptor';
 import { HealthModule } from './health/health.module';
 import { FigurasModule } from './figuras/figuras.module';
 import { SimulacroModule } from './simulacro/simulacro.module';
@@ -29,6 +31,7 @@ import { FeedbackModule } from './feedback/feedback.module';
        `trust proxy` — behind Traefik the socket peer is the proxy, and
        without that every user would share one bucket. */
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
+    CalidadModule,
     PersistenceModule,
     HealthModule,
     ItemsModule,
@@ -48,6 +51,9 @@ import { FeedbackModule } from './feedback/feedback.module';
   providers: [
     /* Applies the throttler to every route by default. */
     { provide: APP_GUARD, useClass: ThrottlerGuard },
+    /* Releases the quota reservation CuotaGuard placed, on every route,
+       once the request finishes. */
+    { provide: APP_INTERCEPTOR, useClass: LiberarReservaInterceptor },
   ],
 })
 export class AppModule {}
