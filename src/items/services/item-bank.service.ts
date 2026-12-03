@@ -171,6 +171,14 @@ export class ItemBankService {
     const base = {
       verified: true,
       area: params.area as never,
+      // Items that belong to a shared stimulus are never served one at a
+      // time (ADR 0038): a question that reads "según el texto anterior"
+      // needs its passage above it, and a duel, a time trial or an
+      // offline batch has nowhere to put it. Those surfaces draw only
+      // self-contained items; the simulacro draws groups whole through
+      // drawParaSimulacro. Excluding them here is the guard that keeps a
+      // half-group from leaking into every other caller.
+      estimuloId: null,
       ...(params.dificultad ? { dificultad: params.dificultad as never } : {}),
       ...(params.excludeIds?.length ? { id: { notIn: params.excludeIds } } : {}),
     };
@@ -232,6 +240,87 @@ export class ItemBankService {
     }
 
     return items as unknown as Array<Record<string, unknown>>;
+  }
+
+  /**
+   * Draws items for one area of a simulacro, keeping a shared stimulus
+   * whole (ADR 0038).
+   *
+   * The ordinary `draw` excludes grouped items. The simulacro is the one
+   * place that can show a passage with its cluster of questions, so it
+   * draws them here — but a group is atomic: the whole group or none of
+   * it, or a learner reads "según el texto anterior" with questions
+   * missing, or a question whose text is nowhere.
+   *
+   * So `objetivo` is a target, not an exact count. Items are taken in
+   * rotation order until the target is reached; if the item that crosses
+   * the target belongs to a group, the rest of its group comes too, and
+   * the sitting lands a question or two over target. The real count is
+   * what the caller records in `totalPreguntas`.
+   *
+   * Returns items in serving order with their `estimuloId`, each group
+   * contiguous, so the caller can give a group consecutive `orden`.
+   */
+  async drawParaSimulacro(params: {
+    area: string;
+    objetivo: number;
+  }): Promise<Array<{ id: string; estimuloId: string | null }>> {
+    const orden = [
+      { lastServedAt: { sort: 'asc', nulls: 'first' } },
+      { timesServed: 'asc' },
+    ] as never;
+
+    // Candidates for the area, grouped items included. Taking more than
+    // the target leaves room to complete the last group and to skip
+    // items already pulled in as a sibling.
+    const candidatos = (await this.prisma.generatedItem.findMany({
+      where: { verified: true, area: params.area as never },
+      orderBy: orden,
+      select: { id: true, estimuloId: true },
+      take: params.objetivo * 3 + 12,
+    })) as Array<{ id: string; estimuloId: string | null }>;
+
+    const elegidos: Array<{ id: string; estimuloId: string | null }> = [];
+    const vistos = new Set<string>();
+    // Cache a group's members so two questions of the same stimulus do
+    // not each re-query the siblings.
+    const gruposPedidos = new Set<string>();
+
+    for (const c of candidatos) {
+      if (elegidos.length >= params.objetivo) break;
+      if (vistos.has(c.id)) continue;
+
+      if (c.estimuloId === null) {
+        elegidos.push(c);
+        vistos.add(c.id);
+        continue;
+      }
+
+      if (gruposPedidos.has(c.estimuloId)) continue;
+      gruposPedidos.add(c.estimuloId);
+
+      // The whole group, in a stable order, contiguous in the output.
+      const grupo = (await this.prisma.generatedItem.findMany({
+        where: { verified: true, estimuloId: c.estimuloId },
+        orderBy: { createdAt: 'asc' },
+        select: { id: true, estimuloId: true },
+      })) as Array<{ id: string; estimuloId: string | null }>;
+
+      for (const g of grupo) {
+        if (vistos.has(g.id)) continue;
+        elegidos.push(g);
+        vistos.add(g.id);
+      }
+    }
+
+    if (elegidos.length > 0) {
+      await this.prisma.generatedItem.updateMany({
+        where: { id: { in: elegidos.map((e) => e.id) } },
+        data: { timesServed: { increment: 1 }, lastServedAt: new Date() },
+      });
+    }
+
+    return elegidos;
   }
 
   /** How many verified items the bank holds, by area. */
