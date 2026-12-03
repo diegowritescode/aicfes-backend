@@ -174,8 +174,94 @@ const MONTAJE = plantilla('montajeExperimental', {
   },
 });
 
+const CIRCUNFERENCIA = plantilla('circunferencia', {
+  radio: numero,
+  marca: opcional({ type: 'string', enum: ['radio', 'diametro', 'cuerda', 'anguloCentral'] }),
+  etiqueta: opcional(texto),
+  anguloGrados: opcional(numero),
+  etiquetaCentro: opcional(texto),
+});
+
+const FIGURA_COMPUESTA = plantilla('figuraCompuesta', {
+  ancho: numero,
+  alto: numero,
+  interior: { type: 'string', enum: ['circulo', 'triangulo', 'rectangulo', 'semicirculo'] },
+  sombrearResto: opcional({ type: 'boolean' }),
+  etiquetaAncho: opcional(texto),
+  etiquetaAlto: opcional(texto),
+  etiquetaInterior: opcional(texto),
+});
+
+const CIRCUITO = plantilla('circuitoElectrico', {
+  fuente: opcional(texto),
+  disposicion: opcional({ type: 'string', enum: ['serie', 'paralelo'] }),
+  componentes: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        tipo: { type: 'string', enum: ['resistencia', 'bombillo'] },
+        etiqueta: opcional(texto),
+      },
+      required: ['tipo', 'etiqueta'],
+      additionalProperties: false,
+    },
+  },
+});
+
+const FUERZAS = plantilla('diagramaFuerzas', {
+  fuerzas: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: {
+        direccion: {
+          type: 'string',
+          enum: ['arriba', 'abajo', 'izquierda', 'derecha', 'noreste', 'noroeste', 'sureste', 'suroeste'],
+        },
+        etiqueta: opcional(texto),
+        magnitud: opcional(numero),
+      },
+      required: ['direccion', 'etiqueta', 'magnitud'],
+      additionalProperties: false,
+    },
+  },
+  conSuelo: opcional({ type: 'boolean' }),
+  etiquetaCuerpo: opcional(texto),
+});
+
+const PIRAMIDE = plantilla('piramidePoblacional', {
+  grupos: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { edad: texto, hombres: numero, mujeres: numero },
+      required: ['edad', 'hombres', 'mujeres'],
+      additionalProperties: false,
+    },
+  },
+  titulo: opcional(texto),
+  unidad: opcional(texto),
+});
+
+const LINEA_TIEMPO = plantilla('lineaDeTiempo', {
+  eventos: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { fecha: numero, etiqueta: texto },
+      required: ['fecha', 'etiqueta'],
+      additionalProperties: false,
+    },
+  },
+  titulo: opcional(texto),
+});
+
 export const FIGURA_JSON_SCHEMA = {
   description:
     'Figura que acompaña al ítem. Inclúyela SOLO si la pregunta no se puede responder sin ella.',
-  anyOf: [TRIANGULO, BARRAS, TABLA, LINEAS, PLANO, MONTAJE],
+  anyOf: [
+    TRIANGULO, BARRAS, TABLA, LINEAS, PLANO, MONTAJE,
+    CIRCUNFERENCIA, FIGURA_COMPUESTA, CIRCUITO, FUERZAS, PIRAMIDE, LINEA_TIEMPO,
+  ],
 } as const;

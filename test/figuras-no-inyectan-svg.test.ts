@@ -99,6 +99,82 @@ const CASOS: Array<{ nombre: string; spec: FiguraSpec }> = [
       },
     },
   },
+  {
+    nombre: 'circunferencia',
+    spec: {
+      plantilla: 'circunferencia',
+      parametros: { radio: 5, marca: 'anguloCentral', anguloGrados: 90, etiqueta: CARGA, etiquetaCentro: CARGA },
+    },
+  },
+  {
+    nombre: 'figuraCompuesta',
+    spec: {
+      plantilla: 'figuraCompuesta',
+      parametros: {
+        ancho: 10,
+        alto: 6,
+        interior: 'circulo',
+        etiquetaAncho: CARGA,
+        etiquetaAlto: CARGA,
+        etiquetaInterior: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'circuitoElectrico',
+    spec: {
+      plantilla: 'circuitoElectrico',
+      parametros: {
+        fuente: CARGA,
+        disposicion: 'serie',
+        componentes: [
+          { tipo: 'resistencia', etiqueta: CARGA },
+          { tipo: 'bombillo', etiqueta: CARGA },
+        ],
+      },
+    },
+  },
+  {
+    nombre: 'diagramaFuerzas',
+    spec: {
+      plantilla: 'diagramaFuerzas',
+      parametros: {
+        fuerzas: [
+          { direccion: 'abajo', etiqueta: CARGA },
+          { direccion: 'arriba', etiqueta: CARGA },
+        ],
+        etiquetaCuerpo: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'piramidePoblacional',
+    spec: {
+      plantilla: 'piramidePoblacional',
+      parametros: {
+        grupos: [
+          { edad: CARGA, hombres: 5, mujeres: 6 },
+          { edad: CARGA, hombres: 4, mujeres: 4 },
+          { edad: CARGA, hombres: 2, mujeres: 3 },
+        ],
+        titulo: CARGA,
+        unidad: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'lineaDeTiempo',
+    spec: {
+      plantilla: 'lineaDeTiempo',
+      parametros: {
+        eventos: [
+          { fecha: 1810, etiqueta: CARGA },
+          { fecha: 1819, etiqueta: CARGA },
+        ],
+        titulo: CARGA,
+      },
+    },
+  },
 ];
 
 for (const caso of CASOS) {

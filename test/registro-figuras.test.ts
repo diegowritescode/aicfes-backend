@@ -16,9 +16,21 @@ const ramas = FIGURA_JSON_SCHEMA.anyOf as unknown as ReadonlyArray<{
 const nombresOfrecidos = ramas.map((r) => r.properties.plantilla.enum[0]);
 
 test('every template is reachable by name', () => {
-  assert.equal(IDS_PLANTILLA.length, 6);
+  /* Derived, not a literal count: adding a template must not make this
+     test lie. The invariant is that the registry and the schema offer
+     exactly the same set — every registered template has a schema
+     branch, and the schema offers no template the registry lacks. */
+  assert.ok(IDS_PLANTILLA.length >= 6, 'el registro perdió plantillas');
+  assert.equal(
+    nombresOfrecidos.length,
+    IDS_PLANTILLA.length,
+    'el esquema y el registro ofrecen distinto número de plantillas',
+  );
   for (const id of IDS_PLANTILLA) {
     assert.ok(nombresOfrecidos.includes(id), `${id} offered`);
+  }
+  for (const nombre of nombresOfrecidos) {
+    assert.ok(IDS_PLANTILLA.includes(nombre as never), `${nombre} registrado`);
   }
 });
 

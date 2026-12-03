@@ -5,6 +5,12 @@ import { tablaDatos } from './tabla-datos';
 import { graficaLineas } from './grafica-lineas';
 import { planoCartesiano } from './plano-cartesiano';
 import { montajeExperimental } from './montaje-experimental';
+import { circunferencia } from './circunferencia';
+import { figuraCompuesta } from './figura-compuesta';
+import { circuitoElectrico } from './circuito-electrico';
+import { diagramaFuerzas } from './diagrama-fuerzas';
+import { piramidePoblacional } from './piramide-poblacional';
+import { lineaDeTiempo } from './linea-de-tiempo';
 
 /**
  * Every template, in one place.
@@ -23,6 +29,12 @@ const PLANTILLAS: Record<PlantillaId, any> = {
   graficaLineas,
   planoCartesiano,
   montajeExperimental,
+  circunferencia,
+  figuraCompuesta,
+  circuitoElectrico,
+  diagramaFuerzas,
+  piramidePoblacional,
+  lineaDeTiempo,
 };
 
 export const IDS_PLANTILLA = Object.keys(PLANTILLAS) as PlantillaId[];
@@ -38,6 +50,18 @@ export const DESCRIPCIONES: Record<PlantillaId, string> = {
   planoCartesiano: 'Plano cartesiano con puntos, rectas o parábolas sobre una cuadrícula rotulada.',
   montajeExperimental:
     'Montaje de laboratorio: varios recipientes con su contenido y la condición de cada uno, para comparar tratamientos.',
+  circunferencia:
+    'Circunferencia con un elemento marcado: radio, diámetro, cuerda o un ángulo central con su arco. Para área, perímetro, longitud de arco y ángulos.',
+  figuraCompuesta:
+    'Rectángulo con una figura más simple (círculo, triángulo, rectángulo o semicírculo) recortada o marcada dentro, y una región sombreada. Para áreas de regiones compuestas.',
+  circuitoElectrico:
+    'Circuito de corriente continua: una fuente y varias resistencias o bombillos en serie o en paralelo. Para preguntas de corriente y voltaje.',
+  diagramaFuerzas:
+    'Diagrama de cuerpo libre: un cuerpo con vectores de fuerza rotulados (peso, normal, fricción, tensión, fuerza aplicada). Para equilibrio y dinámica.',
+  piramidePoblacional:
+    'Pirámide poblacional: bandas de edad con hombres a la izquierda y mujeres a la derecha, para leer la estructura por edades de una población.',
+  lineaDeTiempo:
+    'Línea de tiempo: eventos fechados ubicados sobre un eje en proporción a cuándo ocurrieron, para ordenarlos y comparar los periodos entre ellos.',
 };
 
 export function existePlantilla(id: string): id is PlantillaId {
