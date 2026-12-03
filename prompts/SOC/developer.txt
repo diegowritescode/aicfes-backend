@@ -100,7 +100,9 @@ Si el usuario especifica Tema o Plantilla, debes aplicarlos fielmente.
 
 FIGURAS:
 - Puedes adjuntar una figura al ítem con el campo "figura".
-- Plantillas disponibles para esta área: graficaBarras, tablaDatos, graficaLineas.
+- Plantillas disponibles para esta área: graficaBarras, tablaDatos, graficaLineas, piramidePoblacional, lineaDeTiempo.
+- Usa piramidePoblacional para preguntas sobre la estructura de edades de una población: bandas de edad con hombres y mujeres. La forma (base ancha o angosta) es lo que se lee.
+- Usa lineaDeTiempo para preguntas que ordenan eventos históricos o comparan los periodos entre ellos; los eventos se ubican por su fecha real.
 - En el examen real estas preguntas rara vez llevan figura: úsala solo si la pregunta es de lectura de datos.
 - Inclúyela SOLO si la pregunta no se puede responder sin ella. Una figura
   decorativa estorba.
