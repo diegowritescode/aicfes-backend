@@ -1,5 +1,6 @@
 import { SesionRequeridaGuard } from '../common/guards/sesion-requerida.guard';
 import { CuotaGuard } from '../common/guards/cuota.guard';
+import { ModeracionGuard } from '../common/guards/moderacion.guard';
 import { LoteOfflineService } from './services/lote-offline.service';
 import { Controller, Post, Body, Req, Get, Query, Param, Delete, HttpException, HttpStatus, UseGuards } from '@nestjs/common';
 import {
@@ -211,6 +212,7 @@ export class ItemsController {
         tema: parsed.data.tema,
         plantilla: parsed.data.plantilla,
         n,
+        userId: this.getUserId(req),
       });
 
       console.log(`[${requestId}] Calling ItemGeneratorService`);
@@ -477,6 +479,7 @@ export class ItemsController {
           tema: section.tema,
           plantilla: section.plantilla,
           n: section.n,
+          userId: this.getUserId(req),
         });
 
         const result = await this.generator.generate(
@@ -658,7 +661,7 @@ export class ItemsController {
      Anonymous access to the bank is handing out the material the
      product is built on. */
   @Get()
-  @UseGuards(SesionRequeridaGuard)
+  @UseGuards(SesionRequeridaGuard, ModeracionGuard)
   @ApiOperation({
     summary: 'Listar ítems generados',
     description:
@@ -743,7 +746,7 @@ export class ItemsController {
   /* Signed in: these are generation diagnostics, not learner
      content. */
   @Get('requests')
-  @UseGuards(SesionRequeridaGuard)
+  @UseGuards(SesionRequeridaGuard, ModeracionGuard)
   @ApiOperation({
     summary: 'Listar requests de generación',
     description:
@@ -806,7 +809,7 @@ export class ItemsController {
      their right answers and their explanations. It was reachable from
      the open internet. */
   @Get('requests/failed')
-  @UseGuards(SesionRequeridaGuard)
+  @UseGuards(SesionRequeridaGuard, ModeracionGuard)
   @ApiOperation({
     summary: 'Listar requests con errores (Admin)',
     description:
@@ -877,7 +880,7 @@ export class ItemsController {
       throw new HttpException({ code: 'RATE_LIMIT_EXCEEDED', message: 'Too many requests' }, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    const req = await this.persistence.getGenerationRequest(requestId);
+    const req = await this.persistence.getGenerationRequest(requestId, this.getUserId(request));
     if (!req) {
       throw new HttpException({ code: 'REQUEST_NOT_FOUND', message: 'Request not found' }, HttpStatus.NOT_FOUND);
     }
@@ -950,7 +953,7 @@ export class ItemsController {
       throw new HttpException({ code: 'RATE_LIMIT_EXCEEDED', message: 'Too many requests' }, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    const req = await this.persistence.getGenerationRequest(requestId);
+    const req = await this.persistence.getGenerationRequest(requestId, this.getUserId(request));
     if (!req) {
       throw new HttpException({ code: 'REQUEST_NOT_FOUND', message: 'Request not found' }, HttpStatus.NOT_FOUND);
     }
@@ -1003,7 +1006,7 @@ export class ItemsController {
       throw new HttpException({ code: 'RATE_LIMIT_EXCEEDED', message: 'Too many requests' }, HttpStatus.TOO_MANY_REQUESTS);
     }
 
-    const req = await this.persistence.getGenerationRequest(requestId);
+    const req = await this.persistence.getGenerationRequest(requestId, this.getUserId(request));
     if (!req) {
       throw new HttpException({ code: 'REQUEST_NOT_FOUND', message: 'Request not found' }, HttpStatus.NOT_FOUND);
     }

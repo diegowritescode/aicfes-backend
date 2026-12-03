@@ -189,6 +189,55 @@ export class CuotaService {
     return Number.isFinite(valor) && valor > 0 ? valor : 0.009;
   }
 
+  /**
+   * Reserve the estimated cost of a generation before it runs, so two
+   * concurrent requests cannot both pass on the same stale spend.
+   *
+   * `puedeGenerar` reads-then-decides and the real cost lands only after
+   * the model answers — a window up to the 180s OpenAI timeout wide, in
+   * which any number of requests all see `gastado = 0` and all proceed.
+   * This writes a hold inside a transaction, so the second request sees
+   * the first's intent and is refused.
+   *
+   * Returns the reservation id on success (the caller must release it
+   * once the real cost is recorded, via `liberarReserva`), or null when
+   * the hold does not fit — the caller then refuses with 429, exactly as
+   * for an exhausted quota.
+   */
+  async reservarGeneracion(
+    userId: string,
+    preguntas: number,
+    plan: Plan = 'gratis',
+  ): Promise<{ permitido: boolean; reservaId: string | null; estado: EstadoCuota }> {
+    const efectivo = this.esSemilla(userId) ? 'semilla' : plan;
+    const estado = await this.estado(userId, efectivo);
+    if (!estado.permitido) {
+      return { permitido: false, reservaId: null, estado };
+    }
+
+    const costoEstimado = Math.max(1, Math.ceil(preguntas * this.costoPorPregunta() * 100_000));
+    const reservaId = await this.costos.reservar({
+      userId,
+      desde: this.inicioDelDia(),
+      costoMilicent: costoEstimado,
+      topeMilicent: Math.round(this.tope(efectivo) * 100_000),
+    });
+
+    if (!reservaId) {
+      /* The hold did not fit: either the day is spent or a concurrent
+         request took the room first. Either way, refuse. */
+      return { permitido: false, reservaId: null, estado: { ...estado, permitido: false } };
+    }
+    return { permitido: true, reservaId, estado };
+  }
+
+  /** Release a reservation once the real cost is recorded or the request
+      failed. Safe to call with null (a request that never reserved). */
+  async liberarReserva(reservaId: string | null | undefined): Promise<void> {
+    if (!reservaId) return;
+    await this.costos.liberarReserva(reservaId);
+  }
+
   /** How many questions still fit in today's allowance. */
   preguntasRestantes(estado: EstadoCuota): number {
     return Math.max(0, Math.floor(estado.restante / this.costoPorPregunta()));

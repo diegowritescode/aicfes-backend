@@ -1,4 +1,4 @@
-import type { Plantilla, ValidacionFigura } from './types';
+import { esc, type Plantilla, type ValidacionFigura } from './types';
 
 /**
  * A laboratory setup: containers with labelled contents, and the
@@ -88,10 +88,6 @@ function dibujarRecipiente(tipo: Recipiente, cx: number, base: number, nivel: nu
     );
   }
   return piezas;
-}
-
-function esc(s: string): string {
-  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
 export const montajeExperimental: Plantilla<MontajeParams> = {

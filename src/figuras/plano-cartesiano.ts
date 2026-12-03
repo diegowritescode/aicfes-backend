@@ -1,4 +1,4 @@
-import type { Plantilla, ValidacionFigura } from './types';
+import { esc, type Plantilla, type ValidacionFigura } from './types';
 
 /**
  * Points, lines and parabolas on a labelled grid.
@@ -213,14 +213,14 @@ export const planoCartesiano: Plantilla<PlanoParams> = {
       );
       if (q.etiqueta) {
         piezas.push(
-          `<text x="${(px(q.x) + 8).toFixed(1)}" y="${(py(q.y) - 7).toFixed(1)}" font-size="12" fill="#0f172a" font-weight="600">${q.etiqueta}</text>`,
+          `<text x="${(px(q.x) + 8).toFixed(1)}" y="${(py(q.y) - 7).toFixed(1)}" font-size="12" fill="#0f172a" font-weight="600">${esc(q.etiqueta)}</text>`,
         );
       }
     }
 
     return [
       `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" width="100%" font-family="system-ui, sans-serif">`,
-      `<title>${this.describir(p)}</title>`,
+      `<title>${esc(this.describir(p))}</title>`,
       ...piezas,
       '</svg>',
     ].join('');

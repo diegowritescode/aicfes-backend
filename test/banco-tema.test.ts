@@ -45,7 +45,7 @@ function banco(opciones: { porTema?: unknown[]; porArea?: unknown[] } = {}) {
   const config = { get: () => 'sk-test-no-sirve' };
 
   return {
-    servicio: new ItemBankService(prisma as never, config as never),
+    servicio: new ItemBankService(prisma as never, config as never, { registrar: async () => {} } as never),
     llamadas,
   };
 }

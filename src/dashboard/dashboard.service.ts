@@ -14,6 +14,7 @@ import {
 } from './utils/dashboard-math';
 import { StudySessionInput } from './dto/study-session.schema';
 import { AnswerInput } from './dto/answers.schema';
+import { calificarEnServidor } from './utils/calificar-respuesta';
 import { Area as PrismaArea, MissionRecurrence, MissionType, StudyMode as PrismaStudyMode } from '@prisma/client';
 import { StartSessionInput } from './dto/start-session.schema';
 import { CompleteSessionInput } from './dto/complete-session.schema';
@@ -526,6 +527,38 @@ export class DashboardService {
     });
     const sessionById = new Map(sessions.map((session) => [session.id, session]));
 
+    /* Grade on the server, not on the client's word.
+     *
+     * The client sends `isCorrect`, but it computes it in the browser,
+     * and in contrarreloj the correct answer used to travel with the
+     * question — so a scripted request could claim a perfect round and
+     * forge XP, the leaderboard and the weakness profile. When the
+     * answer carries both the item id and what was selected, we re-derive
+     * the verdict from the stored item and ignore the client's claim.
+     *
+     * An answer without `itemId` or without `selectedAnswer` (an older
+     * client) cannot be re-graded here, so it keeps the value it sent —
+     * this tightens the common path without breaking the old one. The
+     * answer payload is mutated in place so the insert and the XP maths
+     * below both read the corrected verdict. */
+    const itemIds = Array.from(
+      new Set(
+        answers
+          .map((a) => a.itemId)
+          .filter((id): id is string => typeof id === 'string' && id.length > 0),
+      ),
+    );
+    if (itemIds.length > 0) {
+      const items = await this.prisma.generatedItem.findMany({
+        where: { id: { in: itemIds } },
+        select: { id: true, respuesta_correcta: true },
+      });
+      const correctaPorItem = new Map(items.map((i) => [i.id, i.respuesta_correcta]));
+      for (const answer of answers) {
+        answer.isCorrect = calificarEnServidor(answer, correctaPorItem);
+      }
+    }
+
     const created = await this.prisma.answer.createMany({
       data: answers.map((answer) => ({
         sessionId: answer.sessionId,
@@ -534,9 +567,6 @@ export class DashboardService {
         dificultad: answer.dificultad ?? null,
         selectedAnswer: answer.selectedAnswer ?? null,
         isCorrect: answer.isCorrect,
-        // Accepted by the schema but dropped on the way in, so every
-        // answer so far says only "wrong, in MAT" — with no way back to
-        // the topic or the kind of mistake.
         itemId: answer.itemId ?? null,
         tiempoMs: answer.tiempoMs ?? null,
       })),

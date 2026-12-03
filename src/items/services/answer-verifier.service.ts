@@ -101,7 +101,7 @@ export class AnswerVerifierService {
       // tends to mis-solve it the same way while checking, and agreement
       // then proves nothing.
       if (this.claude.disponible) {
-        verdict = await this.claude.resolver(prompt);
+        verdict = await this.claude.resolver(prompt, userId);
         return this.juzgar(item, verdict);
       }
 

@@ -15,10 +15,14 @@ export class PersistenceService {
     tema?: string;
     plantilla?: string;
     n: number;
+    /** The learner who asked for this, so the detail route can check
+        ownership. Null for system-initiated generation. */
+    userId?: string | null;
   }) {
     return this.prisma.generationRequest.create({
       data: {
         requestId: params.requestId,
+        userId: params.userId ?? null,
         area: params.area,
         dificultad: params.dificultad,
         tema: params.tema || null,
@@ -109,9 +113,15 @@ export class PersistenceService {
     });
   }
 
-  async getGenerationRequest(requestId: string) {
-    return this.prisma.generationRequest.findUnique({
-      where: { requestId },
+  /* Scoped to the owner. `findFirst` with both predicates, not
+     `findUnique` by requestId alone: a learner must not read another
+     learner's generated items by id. A row with a null userId is
+     system-owned and belongs to no learner, so it is never returned
+     here — the TTL the caller also applies is a freshness bound, not
+     an ownership one. */
+  async getGenerationRequest(requestId: string, userId: string) {
+    return this.prisma.generationRequest.findFirst({
+      where: { requestId, userId },
       include: { items: true },
     });
   }

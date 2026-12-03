@@ -22,7 +22,7 @@ function servicio(verificados: Record<string, number>): ItemBankService {
     },
   };
   const config = { get: () => 'sk-test-no-usada' };
-  return new ItemBankService(prisma as never, config as never);
+  return new ItemBankService(prisma as never, config as never, { registrar: async () => {} } as never);
 }
 
 test('un banco vacío no permite ningún simulacro', async () => {

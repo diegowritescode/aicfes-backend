@@ -1,0 +1,118 @@
+import { test } from 'node:test';
+import * as assert from 'node:assert/strict';
+import { dibujarFigura } from '../src/figuras/registro';
+import type { FiguraSpec } from '../src/figuras/types';
+
+/**
+ * A figure label is untrusted text.
+ *
+ * The model fills the label fields, and it takes its cue from the
+ * learner's `tema`/`plantilla`. The web draws the figure with
+ * `dangerouslySetInnerHTML`, so a label of `</text><script>…` that is
+ * not escaped breaks out of the <text> element and runs in another
+ * learner's browser — the CSP does not stop it, because it allowed
+ * inline script. Four of the six templates interpolated the label
+ * straight into the SVG. This test plants that payload into every
+ * template and asserts no raw <script> survives.
+ *
+ * It is written to FAIL against the pre-fix code: run it with any of
+ * the `esc()` calls removed and the assertion trips.
+ */
+
+const CARGA = '</text><script>alert(document.cookie)</script><text>';
+
+const CASOS: Array<{ nombre: string; spec: FiguraSpec }> = [
+  {
+    nombre: 'trianguloRectangulo',
+    spec: {
+      plantilla: 'trianguloRectangulo',
+      parametros: {
+        base: 3,
+        altura: 4,
+        etiquetaBase: CARGA,
+        etiquetaAltura: CARGA,
+        etiquetaHipotenusa: CARGA,
+        contexto: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'graficaBarras',
+    spec: {
+      plantilla: 'graficaBarras',
+      parametros: {
+        datos: [
+          { etiqueta: CARGA, valor: 3 },
+          { etiqueta: CARGA, valor: 5 },
+        ],
+        tituloEjeX: CARGA,
+        tituloEjeY: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'graficaLineas',
+    spec: {
+      plantilla: 'graficaLineas',
+      parametros: {
+        puntos: [
+          { x: 0, y: 0 },
+          { x: 1, y: 2 },
+          { x: 2, y: 1 },
+        ],
+        tituloEjeX: CARGA,
+        tituloEjeY: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'planoCartesiano',
+    spec: {
+      plantilla: 'planoCartesiano',
+      parametros: {
+        puntos: [
+          { x: 1, y: 2, etiqueta: CARGA },
+          { x: -2, y: -1, etiqueta: CARGA },
+        ],
+      },
+    },
+  },
+  {
+    nombre: 'tablaDatos',
+    spec: {
+      plantilla: 'tablaDatos',
+      parametros: {
+        encabezados: [CARGA, CARGA],
+        filas: [[CARGA, CARGA]],
+        titulo: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'montajeExperimental',
+    spec: {
+      plantilla: 'montajeExperimental',
+      parametros: {
+        montajes: [
+          { nombre: CARGA, tipo: 'vaso', nivel: 0.5, contenido: CARGA, condicion: CARGA },
+        ],
+      },
+    },
+  },
+];
+
+for (const caso of CASOS) {
+  test(`${caso.nombre}: una etiqueta hostil no inyecta <script>`, () => {
+    const svg = dibujarFigura(caso.spec);
+    assert.ok(
+      !svg.includes('<script>'),
+      `el SVG de ${caso.nombre} contiene <script> crudo: la etiqueta no se escapó`,
+    );
+    // The payload must still be present, escaped — the figure is not
+    // silently dropping the label, it is neutralising it.
+    assert.ok(
+      svg.includes('&lt;script&gt;'),
+      `el SVG de ${caso.nombre} no contiene la carga escapada: ¿se perdió la etiqueta?`,
+    );
+  });
+}
