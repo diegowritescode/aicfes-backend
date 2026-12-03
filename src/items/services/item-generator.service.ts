@@ -268,6 +268,29 @@ ${normErr.message}`;
           }
         }
 
+        // Diagnostic: always report the per-attempt breakdown — how many
+        // the model returned, how many survived, and why the rest were
+        // dropped. Without this the reasons are only logged when every
+        // item fails, so a 5-asked-1-delivered run (the common one)
+        // discards its reasons silently. Grouped by cause so a pattern
+        // — all duplicates, all verifier rejections — is visible at a
+        // glance rather than reconstructed from five separate lines.
+        {
+          const causa = (m: string) =>
+            /duplicad/i.test(m) ? 'duplicado'
+            : /verificaci/i.test(m) ? 'verificador'
+            : /Distractores|correcta|opciones/i.test(m) ? 'distractores'
+            : 'schema/otro';
+          const conteo: Record<string, number> = {};
+          for (const e of validationErrors) conteo[causa(e)] = (conteo[causa(e)] ?? 0) + 1;
+          console.log(
+            `[${requestId}] intento ${attempt + 1}: modelo=${candidates.length} pasaron=${validatedItems.length} descartados=${validationErrors.length} ${JSON.stringify(conteo)}`,
+          );
+          if (validationErrors.length) {
+            console.log(`[${requestId}] razones: ${validationErrors.join(' | ')}`);
+          }
+        }
+
         // 3. Verificar cantidad de ítems válidos
         if (validatedItems.length === 0) {
           lastParseError = `No items passed validation: ${validationErrors.join('; ')}`;
