@@ -186,6 +186,16 @@ const BUENOS: Array<{ nombre: string; spec: FiguraSpec }> = [
       parametros: { especies: [{ etiqueta: 'O2', cantidad: 8 }], disposicion: 'dispersa' },
     },
   },
+  {
+    // The model sends real sample sizes (30 + 35 = 65), well over what
+    // fits as circles. These must draw (scaled to the ratio), not be
+    // rejected — this is the exact shape the live generator produced.
+    nombre: 'modeloParticulas con cantidades reales grandes',
+    spec: {
+      plantilla: 'modeloParticulas',
+      parametros: { especies: [{ etiqueta: 'Agua', cantidad: 30 }, { etiqueta: 'Sal', cantidad: 35 }], disposicion: 'aleatoria' },
+    },
+  },
 ];
 
 for (const caso of BUENOS) {
@@ -286,11 +296,6 @@ const MALOS: Array<{ nombre: string; spec: FiguraSpec; porque: string }> = [
     nombre: 'cladograma con una sola hoja',
     spec: { plantilla: 'cladograma', parametros: { raiz: { nombre: 'Único' } } },
     porque: 'un cladograma necesita al menos dos taxones',
-  },
-  {
-    nombre: 'modeloParticulas con demasiadas partículas',
-    spec: { plantilla: 'modeloParticulas', parametros: { especies: [{ etiqueta: 'A', cantidad: 100 }] } },
-    porque: 'más de 60 partículas no se dibujan legibles',
   },
   {
     nombre: 'modeloParticulas con cantidad no entera',
