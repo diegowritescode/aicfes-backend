@@ -55,6 +55,25 @@ const BUENOS: Array<{ nombre: string; spec: FiguraSpec }> = [
     },
   },
   {
+    // The model sends real forces in newtons, not 0..1 fractions,
+    // because the schema advertises a plain number. Those must draw
+    // (arrows scaled to the largest), not be rejected — this is the
+    // exact shape the live generator produced and that sank the figure.
+    nombre: 'diagramaFuerzas con magnitudes en newtons',
+    spec: {
+      plantilla: 'diagramaFuerzas',
+      parametros: {
+        fuerzas: [
+          { direccion: 'abajo', etiqueta: 'peso', magnitud: 200 },
+          { direccion: 'arriba', etiqueta: 'normal', magnitud: 200 },
+          { direccion: 'derecha', etiqueta: 'F aplicada', magnitud: 60 },
+          { direccion: 'izquierda', etiqueta: 'fricción', magnitud: 48 },
+        ],
+        conSuelo: true,
+      },
+    },
+  },
+  {
     nombre: 'piramidePoblacional',
     spec: {
       plantilla: 'piramidePoblacional',
@@ -110,6 +129,11 @@ const MALOS: Array<{ nombre: string; spec: FiguraSpec; porque: string }> = [
     nombre: 'circuitoElectrico sin componentes',
     spec: { plantilla: 'circuitoElectrico', parametros: { componentes: [] } },
     porque: 'un circuito vacío no se puede dibujar',
+  },
+  {
+    nombre: 'diagramaFuerzas con magnitud negativa',
+    spec: { plantilla: 'diagramaFuerzas', parametros: { fuerzas: [{ direccion: 'abajo', etiqueta: 'peso', magnitud: -5 }] } },
+    porque: 'una magnitud no puede ser negativa',
   },
   {
     nombre: 'diagramaFuerzas dirección inventada',
