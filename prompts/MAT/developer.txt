@@ -73,7 +73,11 @@ REGLA DE CONTEXTO:
 
 FIGURAS:
 - Puedes adjuntar una figura al ítem con el campo "figura".
-- Plantillas disponibles para esta área: trianguloRectangulo, graficaBarras, tablaDatos, planoCartesiano, graficaLineas, circunferencia, figuraCompuesta.
+- Plantillas disponibles para esta área: trianguloRectangulo, graficaBarras, tablaDatos, planoCartesiano, graficaLineas, circunferencia, figuraCompuesta, graficaCircular, diagramaVenn, poligonoRegular, cuerpoGeometrico.
+- Usa graficaCircular para repartos o participaciones de un todo (porcentajes que suman 100, fracciones de una encuesta).
+- Usa diagramaVenn para problemas de conjuntos y de conteo (cuántos practican ambos deportes, ninguno, los tres).
+- Usa poligonoRegular para preguntas sobre polígonos regulares: suma de ángulos interiores, apotema, figuras inscritas en una circunferencia.
+- Usa cuerpoGeometrico para volumen o área de un cilindro, cono, esfera, cubo o prisma, dibujado en perspectiva con sus dimensiones.
 - Usa circunferencia para preguntas de radio, diámetro, cuerda, longitud de arco, área del círculo o ángulos centrales. Marca el elemento que la pregunta mide.
 - Usa figuraCompuesta para áreas de regiones sombreadas: un rectángulo con un círculo, triángulo, semicírculo o rectángulo recortado o marcado dentro.
 - Las preguntas de geometría y de lectura de datos casi siempre llevan figura en el examen real.
