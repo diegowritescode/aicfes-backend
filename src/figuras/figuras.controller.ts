@@ -61,6 +61,41 @@ export class FigurasController {
     if (!item?.figura) throw new NotFoundException('Este ítem no tiene figura');
     return { ok: true, data: { alt: describirFigura(item.figura as unknown as FiguraSpec) } };
   }
+
+  @Get('estimulo/:id.svg')
+  @ApiOperation({ summary: "Draw a shared stimulus's figure" })
+  @ApiResponse({ status: 200, description: 'The figure, as SVG.' })
+  @ApiResponse({ status: 404, description: 'The stimulus has no figure.' })
+  @Header('Content-Type', 'image/svg+xml; charset=utf-8')
+  // Same as an item's figure: a pure function of the stored spec, so it
+  // caches hard. A shared stimulus (ADR 0038) draws its figure once for
+  // the whole group of questions that read it.
+  @Header('Cache-Control', 'public, max-age=86400')
+  async svgEstimulo(@Param('id') id: string, @Res({ passthrough: true }) _res: Response): Promise<string> {
+    const estimulo = await this.prisma.estimulo.findUnique({
+      where: { id },
+      select: { figura: true },
+    });
+    if (!estimulo?.figura) throw new NotFoundException('Este estímulo no tiene figura');
+
+    const spec = estimulo.figura as unknown as FiguraSpec;
+    const validacion = validarFigura(spec);
+    if (!validacion.valida) {
+      throw new NotFoundException(`La figura no se puede dibujar: ${validacion.error}`);
+    }
+    return dibujarFigura(spec);
+  }
+
+  @Get('estimulo/:id/alt')
+  @ApiOperation({ summary: 'The text alternative to a shared figure' })
+  async altEstimulo(@Param('id') id: string) {
+    const estimulo = await this.prisma.estimulo.findUnique({
+      where: { id },
+      select: { figura: true },
+    });
+    if (!estimulo?.figura) throw new NotFoundException('Este estímulo no tiene figura');
+    return { ok: true, data: { alt: describirFigura(estimulo.figura as unknown as FiguraSpec) } };
+  }
 }
 
 export default FigurasController;

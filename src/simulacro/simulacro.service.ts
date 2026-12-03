@@ -48,12 +48,15 @@ export interface PreguntaServida {
   readonly marcada: boolean;
 }
 
-/** A shared stimulus as the learner may see it: a passage and/or a
-    figure spec, never anything that reveals an answer. */
+/** A shared stimulus as the learner may see it: a passage and whether
+    it carries a figure. Never the answer, and never the figure spec —
+    the figure is fetched as SVG from /api/figuras/estimulo/:id.svg, the
+    same way an item's figure is, so a corrected template reaches every
+    learner without a new release. */
 export interface EstimuloServido {
   readonly id: string;
   readonly texto: string | null;
-  readonly figura: unknown | null;
+  readonly tieneFigura: boolean;
 }
 
 export interface AreaScore {
@@ -274,7 +277,7 @@ export class SimulacroService {
             where: { id: { in: estimuloIds } },
             select: { id: true, texto: true, figura: true },
           })
-        ).map((e) => ({ id: e.id, texto: e.texto, figura: e.figura ?? null }))
+        ).map((e) => ({ id: e.id, texto: e.texto, tieneFigura: Boolean(e.figura) }))
       : [];
 
     /* respuesta_correcta, justificacion and explicaciones are not in
