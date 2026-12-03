@@ -11,6 +11,7 @@ import { ItemSchema } from '../schemas/item.schema';
 import { GRUPO_JSON_SCHEMA } from '../schemas/grupo.json-schema';
 import { GrupoSchema, type Estimulo } from '../schemas/grupo.schema';
 import type { FiguraSpec } from '../../figuras/types';
+import { hashQuestion } from '../../common/question-hash';
 import { z } from 'zod';
 import { ConfigService } from '@nestjs/config';
 
@@ -166,6 +167,22 @@ Si n=1 devuelve objeto, si n>1 devuelve array de n objetos.`;
     let lastRawOutput = '';
     let lastParseError = '';
 
+    // Items that survived validation and verification, kept ACROSS
+    // attempts. A retry used to start from an empty list and throw away
+    // the items the first attempt had already generated, verified and
+    // paid for: asking for 5, getting 3, then retrying and getting 1
+    // returned 1 — the 3 were lost. Now each attempt adds to this, the
+    // retry asks only for what is still missing, and a run of mixed
+    // attempts keeps every good item.
+    const acumulados: any[] = [];
+    // Hashes of what is already accepted, so a retry that regenerates an
+    // item identical to one already kept does not add it twice. The bank
+    // dedup (findDuplicate) catches repeats of STORED items; this catches
+    // repeats within this one run, before anything is stored.
+    const hashesAcumulados = new Set<string>(
+      acumulados.map((it) => hashQuestion(it.contexto, it.pregunta)),
+    );
+
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       try {
         console.log(`[${requestId}] Attempt ${attempt + 1}/${maxRetries + 1}: calling OpenAI`);
@@ -191,6 +208,16 @@ Si n=1 devuelve objeto, si n>1 devuelve array de n objetos.`;
           lastParseError = `Normalization failed: ${normErr.message}`;
           console.warn(`[${requestId}] ${lastParseError}`);
           if (attempt >= maxRetries) {
+            // The retry's output was unparseable, but earlier attempts
+            // may already have good items — do not lose them.
+            if (acumulados.length > 0) {
+              return {
+                items: acumulados.map((item) => this.randomizeCorrectAnswerPosition(item)),
+                rawModelOutput: respText,
+                parseStatus: 'OK',
+                parseError: `Se pidieron ${n} ítems y se entregaron ${acumulados.length}.`,
+              };
+            }
             return {
               items: [],
               rawModelOutput: respText,
@@ -254,6 +281,15 @@ ${normErr.message}`;
               throw new Error(`duplicado: ${duplicate.reason}`);
             }
 
+            // A retry can regenerate an item identical to one already
+            // kept from an earlier attempt. The bank dedup only sees
+            // STORED items, so catch the in-run repeat here before paying
+            // to verify it.
+            const hash = hashQuestion(validated.contexto, validated.pregunta);
+            if (hashesAcumulados.has(hash)) {
+              throw new Error('duplicado: repetido en este mismo pedido');
+            }
+
             // Structural checks only prove the item is self-consistent.
             // Solving it independently is what catches an answer that is
             // confidently wrong.
@@ -263,6 +299,10 @@ ${normErr.message}`;
             }
 
             validatedItems.push(validated);
+            // Keep it across attempts, and remember its hash so a later
+            // attempt does not add it again.
+            acumulados.push(validated);
+            hashesAcumulados.add(hash);
           } catch (itemErr) {
             validationErrors.push(`Ítem ${i}: ${itemErr.message}`);
           }
@@ -284,18 +324,36 @@ ${normErr.message}`;
           const conteo: Record<string, number> = {};
           for (const e of validationErrors) conteo[causa(e)] = (conteo[causa(e)] ?? 0) + 1;
           console.log(
-            `[${requestId}] intento ${attempt + 1}: modelo=${candidates.length} pasaron=${validatedItems.length} descartados=${validationErrors.length} ${JSON.stringify(conteo)}`,
+            `[${requestId}] intento ${attempt + 1}: modelo=${candidates.length} pasaron=${validatedItems.length} descartados=${validationErrors.length} acumulado=${acumulados.length}/${n} ${JSON.stringify(conteo)}`,
           );
           if (validationErrors.length) {
             console.log(`[${requestId}] razones: ${validationErrors.join(' | ')}`);
           }
         }
 
-        // 3. Verificar cantidad de ítems válidos
-        if (validatedItems.length === 0) {
-          lastParseError = `No items passed validation: ${validationErrors.join('; ')}`;
-          console.warn(`[${requestId}] ${lastParseError}`);
-          if (attempt >= maxRetries) {
+        // 3. Enough already? Return the accumulated items — those from
+        // this attempt and every earlier one. Checked against the total,
+        // not this attempt, so a run of 3 then 2 reaches 5 and stops.
+        if (acumulados.length >= n) {
+          console.log(`[${requestId}] Successfully validated ${acumulados.length} items`);
+          const randomizedItems = acumulados
+            .slice(0, n)
+            .map((item) => this.randomizeCorrectAnswerPosition(item));
+          return {
+            items: randomizedItems,
+            rawModelOutput: respText,
+            parseStatus: 'OK',
+          };
+        }
+
+        // 4. Still short. On the last attempt, hand back what we have —
+        // never nothing if anything passed. Asking for 5 and keeping 3
+        // across attempts is the quality checks working, and three
+        // verified questions beat "no se pudo generar".
+        if (attempt >= maxRetries) {
+          if (acumulados.length === 0) {
+            lastParseError = `No items passed validation: ${validationErrors.join('; ')}`;
+            console.warn(`[${requestId}] ${lastParseError}`);
             return {
               items: [],
               rawModelOutput: respText,
@@ -303,77 +361,43 @@ ${normErr.message}`;
               parseError: lastParseError,
             };
           }
-          const msg = this.getCorrectiveMessageForValidation(validationErrors);
-          messages.push({ role: 'user', content: msg });
-          continue;
+          console.log(`[${requestId}] Devolviendo ${acumulados.length} de ${n} ítems pedidos`);
+          const parciales = acumulados.map((item) => this.randomizeCorrectAnswerPosition(item));
+          return {
+            items: parciales,
+            rawModelOutput: respText,
+            parseStatus: 'OK',
+            parseError: `Se pidieron ${n} ítems y se entregaron ${acumulados.length}.`,
+          };
         }
 
-        // 4. Verificar que tenemos exactamente n ítems
-        if (validatedItems.length !== n) {
-          lastParseError = `Expected ${n} items but got ${validatedItems.length}`;
-          console.warn(`[${requestId}] ${lastParseError}`);
-          if (attempt >= maxRetries) {
-            /* Hand back what did pass rather than nothing.
-
-               Asking for three and getting two is the normal outcome
-               when an item is a duplicate of one already in the bank,
-               or when the cross-model verifier refuses to confirm its
-               answer — both are the quality checks working. Throwing
-               away the two good items in that case means the learner
-               is told "no se pudo generar" while we have already paid
-               for, and verified, two perfectly usable questions.
-
-               The caller is told how many it actually got; a practice
-               session of two questions is worth far more than an
-               error. */
-            console.log(
-              `[${requestId}] Devolviendo ${validatedItems.length} de ${n} ítems pedidos`,
-            );
-            const parciales = validatedItems.map((item) =>
-              this.randomizeCorrectAnswerPosition(item),
-            );
-            return {
-              items: parciales,
-              rawModelOutput: respText,
-              parseStatus: 'OK',
-              parseError: `Se pidieron ${n} ítems y se entregaron ${validatedItems.length}.`,
-            };
-          }
-          // Reintento con mensaje correctivo DETALLADO
-          const correctiveMsg = `ERROR CRÍTICO: Se solicitaron EXACTAMENTE ${n} ítems pero solo generaste ${validatedItems.length}.
-
-INSTRUCCIÓN ABSOLUTA: Debe haber EXACTAMENTE ${n} objetos JSON en el array.
-
-CONTEO OBLIGATORIO:
-- Ítem 1 de ${n}: {...}
-- Ítem 2 de ${n}: {...}
-${n > 2 ? `- Ítem 3 de ${n}: {...}` : ''}
-${n > 3 ? `- Ítem 4 de ${n}: {...}` : ''}
-${n > 4 ? `- Ítem 5 de ${n}: {...}` : ''}
-${n > 5 ? `- ... hasta Ítem ${n} de ${n}: {...}` : ''}
-
-Devuelve UN ARRAY JSON con EXACTAMENTE ${n} objetos.
-Cada objeto tiene las 10 propiedades: area, dificultad, plantilla, contexto, pregunta, opciones, respuesta_correcta, justificacion, tags, distractores, explicaciones.
-NO devuelvas wrapper {"items": ...}. Solo el array.`;
-          messages.push({ role: 'user', content: correctiveMsg });
-          continue;
-        }
-
-        console.log(`[${requestId}] Successfully validated ${validatedItems.length} items`);
-        
-        // 5. Randomizar posición de respuesta correcta en cada ítem
-        const randomizedItems = validatedItems.map((item) => this.randomizeCorrectAnswerPosition(item));
-
-        return {
-          items: randomizedItems,
-          rawModelOutput: respText,
-          parseStatus: 'OK',
-        };
+        // Retry for ONLY what is still missing, not the whole n again:
+        // the accepted items are kept, so asking for all n would just pay
+        // to regenerate (and then in-run-dedup) work already done.
+        const faltan = n - acumulados.length;
+        const correctiveMsg =
+          acumulados.length === 0
+            ? this.getCorrectiveMessageForValidation(validationErrors)
+            : `Las preguntas anteriores que pasaron validación ya quedaron guardadas. Genera ${faltan} pregunta(s) MÁS, distintas de las anteriores, con el mismo tema y dificultad. Devuelve un array JSON con EXACTAMENTE ${faltan} objeto(s), cada uno con las 10 propiedades (area, dificultad, plantilla, contexto, pregunta, opciones, respuesta_correcta, justificacion, tags, distractores, explicaciones).`;
+        messages.push({ role: 'user', content: correctiveMsg });
+        continue;
       } catch (err) {
         lastParseError = err.message || 'Unknown error';
         console.warn(`[${requestId}] Error on attempt ${attempt + 1}:`, lastParseError);
 
         if (attempt >= maxRetries) {
+          // An attempt threw (e.g. the model call failed), but earlier
+          // attempts may have already produced good items — hand those
+          // back rather than losing them to a late failure.
+          if (acumulados.length > 0) {
+            console.log(`[${requestId}] Devolviendo ${acumulados.length} de ${n} tras error en último intento`);
+            return {
+              items: acumulados.map((item) => this.randomizeCorrectAnswerPosition(item)),
+              rawModelOutput: lastRawOutput,
+              parseStatus: 'OK',
+              parseError: `Se pidieron ${n} ítems y se entregaron ${acumulados.length}.`,
+            };
+          }
           return {
             items: [],
             rawModelOutput: lastRawOutput,
@@ -388,7 +412,15 @@ NO devuelvas wrapper {"items": ...}. Solo el array.`;
       }
     }
 
-    // Nunca debería llegar aquí
+    // Nunca debería llegar aquí. If it does, hand back anything kept.
+    if (acumulados.length > 0) {
+      return {
+        items: acumulados.map((item) => this.randomizeCorrectAnswerPosition(item)),
+        rawModelOutput: lastRawOutput,
+        parseStatus: 'OK',
+        parseError: `Se pidieron ${n} ítems y se entregaron ${acumulados.length}.`,
+      };
+    }
     return {
       items: [],
       rawModelOutput: lastRawOutput,
