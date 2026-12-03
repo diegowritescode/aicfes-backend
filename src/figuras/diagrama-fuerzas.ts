@@ -66,12 +66,16 @@ export const diagramaFuerzas: Plantilla<FuerzasParams> = {
       if (!f || typeof f !== 'object' || !(f.direccion in UNIT)) {
         return { valida: false, error: `dirección desconocida: ${JSON.stringify(f)}` };
       }
-      // The strict JSON schema sends an omitted optional as null, not as
-      // a missing key, so treat null the same as "not given" (a default
-      // length) rather than rejecting the whole figure.
+      // magnitud is any positive quantity the question uses — often a
+      // real force in newtons, since the schema advertises a plain
+      // number and nothing tells the model to stay in 0..1. Lengths are
+      // derived by scaling to the largest magnitude in the set (see
+      // dibujar), so we only reject what cannot be a length at all: a
+      // non-finite or non-positive value. The strict JSON schema sends
+      // an omitted optional as null, which is read as "not given".
       if (f.magnitud !== undefined && f.magnitud !== null) {
-        if (typeof f.magnitud !== 'number' || !(f.magnitud > 0 && f.magnitud <= 1)) {
-          return { valida: false, error: 'magnitud debe estar entre 0 y 1' };
+        if (typeof f.magnitud !== 'number' || !Number.isFinite(f.magnitud) || f.magnitud <= 0) {
+          return { valida: false, error: 'magnitud debe ser un número positivo' };
         }
       }
     }
@@ -102,9 +106,26 @@ export const diagramaFuerzas: Plantilla<FuerzasParams> = {
 
     if (p.etiquetaCuerpo) piezas.push(etiqueta(CX, CY + 5, p.etiquetaCuerpo));
 
+    // Arrow length is relative: scale every force to the largest
+    // magnitude given, so a 200 N weight and a 150 N normal read as the
+    // bars the numbers describe. Forces without a magnitude draw at a
+    // readable medium. This keeps the picture honest whether the model
+    // sends 0..1 fractions or real newtons.
+    const magnitudes = p.fuerzas
+      .map((f) => f.magnitud)
+      .filter((m): m is number => typeof m === 'number' && Number.isFinite(m) && m > 0);
+    const maxMag = magnitudes.length ? Math.max(...magnitudes) : 0;
+    const fraccion = (m: number | null | undefined): number => {
+      if (typeof m === 'number' && Number.isFinite(m) && m > 0 && maxMag > 0) {
+        // Keep the shortest arrow visible: floor the ratio at 0.25.
+        return Math.max(0.25, m / maxMag);
+      }
+      return 0.8;
+    };
+
     for (const f of p.fuerzas) {
       const [ux, uy] = UNIT[f.direccion];
-      const largo = LARGO * (f.magnitud ?? 0.8);
+      const largo = LARGO * fraccion(f.magnitud);
       const x2 = CX + ux * largo;
       const y2 = CY + uy * largo;
       piezas.push(
