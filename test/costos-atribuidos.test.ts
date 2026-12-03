@@ -52,9 +52,24 @@ test('generar, verificar y retroalimentar atribuyen su gasto', () => {
     /verifier\.verify\(validated, userId\)/,
     'la verificación pasa el usuario',
   );
+  // The grouped path (ADR 0038) spends too: its model call and its
+  // per-question verification must carry the learner as well.
+  assert.match(
+    generador,
+    /createStructured<\{ estimulo: unknown; items: unknown\[\] \}>\([\s\S]{0,300}userId,/,
+    'la generación de grupos pasa el usuario',
+  );
+  assert.match(
+    generador,
+    /this\.verifier\.verify\(item, userId, estimuloContexto\)/,
+    'la verificación de grupos pasa el usuario',
+  );
 
   const verificador = leer('src/items/services/answer-verifier.service.ts');
-  assert.match(verificador, /async verify\(item: Item, userId\?: string \| null\)/);
+  // The signature spans lines since the grouped stimulus param joined
+  // it; this pins that userId is still a parameter of verify, so the
+  // verifier's spend still lands on the learner.
+  assert.match(verificador, /async verify\(\s*item: Item,\s*userId\?: string \| null,/);
 
   const feedback = leer('src/feedback/feedback.service.ts');
   assert.match(

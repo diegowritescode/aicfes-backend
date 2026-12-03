@@ -2,7 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from './prisma.service';
 import { Area, Dificultad, GenerationStatus, ParseStatus, Prisma } from '@prisma/client';
 import { hashQuestion } from '../common/question-hash';
+import { hashEstimulo } from '../common/estimulo-hash';
 import { Item } from '../items/schemas/item.schema';
+import type { Estimulo } from '../items/schemas/grupo.schema';
 
 @Injectable()
 export class PersistenceService {
@@ -86,6 +88,94 @@ export class PersistenceService {
     });
 
     return createdItems;
+  }
+
+  /**
+   * Saves a group of questions that share one stimulus (ADR 0038).
+   *
+   * The stimulus is deduped by its content hash: two generations that
+   * land on the same passage reuse the one Estimulo row rather than
+   * storing it twice, the same mechanism an item uses. Every item in
+   * the group is written pointing at that stimulus, so the serving
+   * layer can keep the group whole.
+   *
+   * The whole save runs in a transaction: a half-saved group — a
+   * stimulus with only some of its questions, or questions pointing at
+   * a stimulus that failed to write — would show a learner "según el
+   * texto anterior" with a text that is missing questions, or questions
+   * with no text. Either is worse than nothing, so it is all or none.
+   */
+  async saveGroup(params: {
+    requestId: string;
+    area: Area;
+    estimulo: Estimulo;
+    items: Item[];
+    rawModelOutput?: string;
+    parseStatus?: 'OK' | 'FAIL';
+    parseError?: string;
+  }) {
+    const { requestId, area, estimulo, items, rawModelOutput, parseStatus, parseError } = params;
+    const figuraEstimulo = (estimulo.figura ?? null) as Prisma.InputJsonValue | null;
+    const hash = hashEstimulo(area, estimulo.texto ?? null, estimulo.figura ?? null);
+
+    const createdItems = await this.prisma.$transaction(async (tx) => {
+      // Reuse the stimulus if this passage already exists; create it
+      // otherwise. `connectOrCreate` on a unique hash is exactly this,
+      // and it is atomic under the transaction.
+      const fila = await tx.estimulo.upsert({
+        where: { hash },
+        update: {},
+        create: {
+          area,
+          texto: estimulo.texto ?? null,
+          figura: figuraEstimulo ?? undefined,
+          hash,
+        },
+      });
+
+      const creados = await Promise.all(
+        items.map((item) =>
+          tx.generatedItem.create({
+            data: {
+              requestId,
+              estimuloId: fila.id,
+              area: item.area as Area,
+              dificultad: item.dificultad as Dificultad,
+              plantilla: item.plantilla,
+              contexto: item.contexto,
+              pregunta: item.pregunta,
+              opciones: item.opciones,
+              respuesta_correcta: item.respuesta_correcta,
+              justificacion: item.justificacion,
+              tags: item.tags,
+              distractores: item.distractores,
+              explicaciones: item.explicaciones,
+              figura: (item as { figura?: Prisma.InputJsonValue | null }).figura ?? undefined,
+              verified: true,
+              // The question hash is over the item's own contexto, not
+              // the shared text: two items under one stimulus are
+              // distinct questions and must each earn their own row.
+              questionHash: hashQuestion(item.contexto, item.pregunta),
+            },
+          }),
+        ),
+      );
+
+      await tx.generationRequest.update({
+        where: { requestId },
+        data: {
+          status: items.length > 0 ? GenerationStatus.SUCCESS : GenerationStatus.ERROR,
+          rawModelOutput: rawModelOutput || null,
+          parseStatus: parseStatus as ParseStatus,
+          parseError: parseError || null,
+          normalizedItemsCount: items.length,
+        },
+      });
+
+      return creados;
+    });
+
+    return { estimuloId: createdItems[0]?.estimuloId ?? null, items: createdItems };
   }
 
   async markGenerationError(requestId: string, error: string, rawOutput?: string) {

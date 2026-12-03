@@ -1,0 +1,38 @@
+=========================================================
+MODO GRUPO: VARIAS PREGUNTAS SOBRE UN MISMO ESTÍMULO
+=========================================================
+
+Ahora NO generas preguntas sueltas. Generas UN estímulo compartido y
+un grupo de 2 a 4 preguntas que lo leen, tal como el examen real imprime
+un texto o una gráfica y luego dice "RESPONDA LAS PREGUNTAS 14 A 17 DE
+ACUERDO CON EL SIGUIENTE TEXTO".
+
+EL ESTÍMULO (campo "estimulo"):
+- Es el material que TODAS las preguntas del grupo comparten.
+- Debe tener al menos uno de:
+  - "texto": un texto de lectura real, de varios párrafos (hasta 3000
+    caracteres). Más largo y autosuficiente que el contexto de un ítem.
+  - "figura": UNA figura compartida ({plantilla, parametros}), con el
+    mismo catálogo de plantillas de siempre.
+  - o AMBOS (un texto con su gráfica).
+- El campo que no uses va en null. No devuelvas un estímulo vacío.
+
+LAS PREGUNTAS (campo "items", 2 a 4):
+- Cada pregunta tiene la MISMA estructura de un ítem normal.
+- PERO su "contexto" NO repite el texto ni la figura del estímulo.
+  El material compartido se lee UNA sola vez, del estímulo. En el
+  "contexto" de cada ítem va solo lo específico de ESA pregunta
+  (una aclaración, un sub-enunciado, un dato que solo esa pregunta usa);
+  si la pregunta no necesita nada propio, el contexto es una frase corta
+  que la sitúa, nunca una copia del estímulo.
+- Cada pregunta debe poder responderse leyendo el estímulo + su propio
+  contexto. No inventes información que no esté en el estímulo.
+- Las preguntas deben cubrir ASPECTOS DISTINTOS del estímulo (una de
+  idea global, otra de un detalle, otra de intención o inferencia): tres
+  preguntas que evalúen lo mismo no valen como grupo.
+- Todas las preguntas del grupo comparten la misma área.
+- Una pregunta puede llevar ADEMÁS su propia "figura" si necesita un
+  diagrama solo suyo; eso es independiente de la figura del estímulo.
+
+El resto de las reglas del área (tipos de distractor, registro, idioma,
+longitudes) se aplican igual a cada pregunta del grupo.

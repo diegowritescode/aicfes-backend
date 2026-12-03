@@ -3,6 +3,20 @@ import { ConfigService } from '@nestjs/config';
 import { OpenaiService } from './openai.service';
 import { VerificadorClaudeService } from './verificador-claude.service';
 import type { Item } from '../schemas/item.schema';
+import { describirFigura } from '../../figuras/registro';
+import type { FiguraSpec } from '../../figuras/types';
+
+/**
+ * The material a grouped question shares with its siblings: the passage
+ * and/or figure printed once above them (ADR 0038). The verifier must
+ * see it, or it solves a question that reads "según el texto anterior"
+ * with no text above — a trap no learner is ever in, so agreement would
+ * prove nothing.
+ */
+export interface EstimuloContexto {
+  readonly texto?: string | null;
+  readonly figura?: FiguraSpec | null;
+}
 
 /**
  * Checks that the answer an item claims is correct actually is.
@@ -75,15 +89,30 @@ export class AnswerVerifierService {
     return this.config.get('VERIFY_ANSWERS', 'true') !== 'false';
   }
 
-  async verify(item: Item, userId?: string | null): Promise<VerificationResult> {
+  async verify(
+    item: Item,
+    userId?: string | null,
+    /** The shared stimulus, when the item belongs to a group. Prepended
+        to the prompt so the verifier reads exactly what the learner
+        reads: the passage/figure above, then this question's own
+        contexto below. */
+    estimulo?: EstimuloContexto | null,
+  ): Promise<VerificationResult> {
     if (!this.enabled) {
       return { accepted: true, reason: 'verification disabled' };
     }
 
-    // Deliberately partial: the verifier sees only what a student sees.
-    const prompt = [
-      `Área: ${item.area}`,
-      '',
+    // Deliberately partial: the verifier sees only what a student sees —
+    // the shared stimulus first (if any), then this question's own
+    // context, then the options. Never the answer or the explanations.
+    const partes: string[] = [`Área: ${item.area}`, ''];
+    if (estimulo?.texto) {
+      partes.push('Texto compartido:', estimulo.texto, '');
+    }
+    if (estimulo?.figura) {
+      partes.push(`Figura compartida: ${describirFigura(estimulo.figura)}`, '');
+    }
+    partes.push(
       `Contexto: ${item.contexto}`,
       '',
       `Pregunta: ${item.pregunta}`,
@@ -92,7 +121,8 @@ export class AnswerVerifierService {
       `B) ${item.opciones.B}`,
       `C) ${item.opciones.C}`,
       `D) ${item.opciones.D}`,
-    ].join('\n');
+    );
+    const prompt = partes.join('\n');
 
     let verdict: Verdict;
     try {

@@ -8,6 +8,9 @@ import { ItemBankService } from './item-bank.service';
 import { ReferenciaService } from './referencia.service';
 import { ITEMS_JSON_SCHEMA } from '../schemas/item.json-schema';
 import { ItemSchema } from '../schemas/item.schema';
+import { GRUPO_JSON_SCHEMA } from '../schemas/grupo.json-schema';
+import { GrupoSchema, type Estimulo } from '../schemas/grupo.schema';
+import type { FiguraSpec } from '../../figuras/types';
 import { z } from 'zod';
 import { ConfigService } from '@nestjs/config';
 
@@ -369,5 +372,163 @@ NO devuelvas wrapper {"items": ...}. Solo el array.`;
       parseStatus: 'FAIL',
       parseError: 'Unknown error: exhausted retries',
     };
+  }
+
+  /**
+   * Generates a group of questions that share one stimulus (ADR 0038).
+   *
+   * A sibling of `generate`, not a replacement: the single-item path is
+   * untouched. The questions are produced in one model call because
+   * they have to agree with each other and with the shared text —
+   * generating them separately is how they drift apart. Each question is
+   * then verified the same way a lone item is, but the verifier is given
+   * the stimulus as part of the context, exactly what the learner sees.
+   *
+   * The whole group is atomic: if fewer than two questions survive
+   * validation and verification, the group is rejected rather than
+   * stored, because a "group" of one is just an item that paid for a
+   * passage it does not need. Returns the stimulus and the surviving
+   * questions; the caller persists them with saveGroup.
+   */
+  async generateGroup(
+    params: { area: string; dificultad: string; tema?: string; plantilla?: string; n: number },
+    requestId?: string,
+    userId?: string | null,
+  ): Promise<{
+    estimulo: Estimulo | null;
+    items: any[];
+    rawModelOutput: string;
+    parseStatus: 'OK' | 'FAIL';
+    parseError?: string;
+  }> {
+    const { area, dificultad, tema, plantilla, n } = params;
+    const maxRetries = 1;
+
+    const developer = await this.promptLoader.loadGrupoDeveloper(area);
+    const template = await this.promptLoader.loadGrupoUserTemplate();
+    const userPrompt = this.promptLoader.fillUserTemplate(template, {
+      AREA: area,
+      DIFICULTAD: dificultad,
+      TEMA: tema,
+      PLANTILLA: plantilla,
+      N: n,
+    });
+
+    const ejemplos = await this.referencia.ejemplosPara({ area, tema, plantilla });
+    const bloqueEjemplos = this.referencia.formatearEjemplos(ejemplos);
+
+    const messages: Array<{ role: 'developer' | 'user'; content: string }> = [
+      { role: 'developer', content: developer },
+      ...(bloqueEjemplos ? [{ role: 'user' as const, content: bloqueEjemplos }] : []),
+      { role: 'user', content: userPrompt },
+    ];
+
+    let lastRaw = '';
+    let lastError = '';
+
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const structured = await this.openai.createStructured<{ estimulo: unknown; items: unknown[] }>(
+          messages,
+          { schema: GRUPO_JSON_SCHEMA as unknown as Record<string, unknown>, schemaName: 'grupo_icfes' },
+          undefined,
+          userId,
+        );
+        const respText = JSON.stringify(structured);
+        lastRaw = respText;
+
+        // The grouped shape as a whole: estimulo non-empty, 2..4 items,
+        // one area. Field lengths are trimmed per item before parsing,
+        // the same as the single path.
+        const candidato = {
+          estimulo: structured.estimulo,
+          items: Array.isArray(structured.items)
+            ? structured.items.map((it) => this.normalizer.trimFieldLengths(it))
+            : structured.items,
+        };
+
+        const parsed = GrupoSchema.safeParse(candidato);
+        if (!parsed.success) {
+          lastError = `grupo inválido: ${parsed.error.issues.map((i) => i.message).join('; ')}`;
+          if (attempt >= maxRetries) {
+            return { estimulo: null, items: [], rawModelOutput: respText, parseStatus: 'FAIL', parseError: lastError };
+          }
+          messages.push({
+            role: 'user',
+            content: `Tu salida no cumple el esquema de grupo: ${lastError}. Devuelve un estímulo no vacío y entre 2 y 4 preguntas, todas de la misma área.`,
+          });
+          continue;
+        }
+
+        const estimulo = parsed.data.estimulo;
+        const estimuloContexto = {
+          texto: estimulo.texto ?? null,
+          figura: (estimulo.figura ?? null) as FiguraSpec | null,
+        };
+
+        // Each question is checked the same way a lone item is —
+        // per-area distractors, the correct option labelled "correcta",
+        // options and distractors matching, not already in the bank —
+        // and then solved independently WITH the stimulus in view.
+        const aceptados: any[] = [];
+        const errores: string[] = [];
+        for (let i = 0; i < parsed.data.items.length; i++) {
+          const item = parsed.data.items[i];
+          try {
+            const distRes = this.validators.validateDistractorsByArea(area, item.distractores);
+            if (!distRes.valid) throw new Error(`distractores: ${distRes.errors.join('; ')}`);
+
+            const correctRes = this.validators.validateCorrectAnswerType(item.respuesta_correcta, item.distractores);
+            if (!correctRes.valid) throw new Error(correctRes.error);
+
+            const matchRes = this.validators.validateOpcionesDistractoresMatch(item.opciones, item.distractores);
+            if (!matchRes.valid) throw new Error(matchRes.error);
+
+            const duplicate = await this.bank.findDuplicate(item);
+            if (duplicate) throw new Error(`duplicado: ${duplicate.reason}`);
+
+            const verification = await this.verifier.verify(item, userId, estimuloContexto);
+            if (!verification.accepted) throw new Error(`verificación: ${verification.reason}`);
+
+            aceptados.push(item);
+          } catch (itemErr) {
+            errores.push(`Pregunta ${i}: ${itemErr.message}`);
+          }
+        }
+
+        // A group needs at least two questions to be a group. One
+        // surviving question is not stored as a group: it would be a
+        // stimulus read by a single item, which is just a heavier item.
+        if (aceptados.length < 2) {
+          lastError = `Un grupo necesita al menos 2 preguntas válidas; sobrevivieron ${aceptados.length}. ${errores.join('; ')}`;
+          if (attempt >= maxRetries) {
+            return { estimulo: null, items: [], rawModelOutput: respText, parseStatus: 'FAIL', parseError: lastError };
+          }
+          messages.push({
+            role: 'user',
+            content: `Solo ${aceptados.length} de las preguntas pasaron validación. Genera de nuevo el grupo: ${n} preguntas distintas, todas correctas y coherentes con el estímulo.`,
+          });
+          continue;
+        }
+
+        const randomizados = aceptados.map((item) => this.randomizeCorrectAnswerPosition(item));
+        const parcial = randomizados.length !== n;
+        return {
+          estimulo,
+          items: randomizados,
+          rawModelOutput: respText,
+          parseStatus: 'OK',
+          parseError: parcial ? `Se pidieron ${n} preguntas y se entregaron ${randomizados.length}.` : undefined,
+        };
+      } catch (err) {
+        lastError = err?.message || 'Unknown error';
+        if (attempt >= maxRetries) {
+          return { estimulo: null, items: [], rawModelOutput: lastRaw, parseStatus: 'FAIL', parseError: lastError };
+        }
+        messages.push({ role: 'user', content: `Error en la salida anterior: ${lastError}. Devuelve JSON válido con estimulo e items.` });
+      }
+    }
+
+    return { estimulo: null, items: [], rawModelOutput: lastRaw, parseStatus: 'FAIL', parseError: 'exhausted retries' };
   }
 }

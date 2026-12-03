@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import * as assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { IDS_PLANTILLA } from '../src/figuras/registro';
 
@@ -11,7 +11,11 @@ import { IDS_PLANTILLA } from '../src/figuras/registro';
  * constrains.
  */
 
-const AREAS = readdirSync('prompts').filter((d) => !d.startsWith('.'));
+// Only the per-area subdirectories. prompts/ also holds shared files
+// (grupo_suffix.txt, grupo_user_template.txt) that are not areas.
+const AREAS = readdirSync('prompts').filter(
+  (d) => !d.startsWith('.') && statSync(join('prompts', d)).isDirectory(),
+);
 const leer = (area: string, archivo: string) =>
   readFileSync(join('prompts', area, archivo), 'utf-8');
 
