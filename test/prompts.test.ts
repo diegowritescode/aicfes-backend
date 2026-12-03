@@ -69,3 +69,19 @@ test('the areas that use figures say so, and the text areas do not oversell them
   assert.match(leer('LC', 'developer.txt'), /Casi nunca lleva figura/);
   assert.match(leer('SOC', 'developer.txt'), /rara vez/);
 });
+
+test('every template is offered to the model by at least one prompt', () => {
+  // The schema lets the model use a template, but the model only knows
+  // it exists if a prompt names it. A template added to the registry
+  // and the schema but to no prompt is dead: nothing ever generates it.
+  // This is exactly how circunferencia, figuraCompuesta,
+  // circuitoElectrico, diagramaFuerzas, piramidePoblacional and
+  // lineaDeTiempo shipped unused until the prompts were updated.
+  const todosLosPrompts = AREAS.map((a) => leer(a, 'developer.txt')).join('\n');
+  for (const id of IDS_PLANTILLA) {
+    assert.ok(
+      todosLosPrompts.includes(id),
+      `la plantilla "${id}" existe pero ningún prompt la ofrece al modelo`,
+    );
+  }
+});
