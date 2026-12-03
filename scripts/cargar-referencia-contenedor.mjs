@@ -118,7 +118,9 @@ async function main() {
           hash,
           `[${vector.join(',')}]`,
           item.contexto || null,
-          Boolean(item.necesitaFigura),
+          // The extractor writes `necesita_figura` (snake); accept the
+          // camel form too so the flag is not silently dropped on load.
+          Boolean(item.necesita_figura ?? item.necesitaFigura),
         );
         creados += 1;
       } catch (error) {
