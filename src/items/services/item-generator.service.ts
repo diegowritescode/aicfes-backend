@@ -12,6 +12,7 @@ import { GRUPO_JSON_SCHEMA } from '../schemas/grupo.json-schema';
 import { GrupoSchema, type Estimulo } from '../schemas/grupo.schema';
 import type { FiguraSpec } from '../../figuras/types';
 import { hashQuestion } from '../../common/question-hash';
+import { mapConLimite } from '../../common/concurrencia';
 import { z } from 'zod';
 import { ConfigService } from '@nestjs/config';
 
@@ -236,75 +237,100 @@ ${normErr.message}`;
         // Asegurar que es array
         const candidates = Array.isArray(normalized) ? normalized : [normalized];
 
-        // 2. Validar cada ítem
+        // 2. Validar cada ítem.
+        //
+        // En dos fases. Antes esto era un solo `for ... await` que corría
+        // la verificación (una llamada LLM lenta) de cada ítem EN SERIE:
+        // N ítems tardaban N× el tiempo de una verificación, la causa
+        // principal de que pedir 5 tardara minutos.
+        //
+        // Fase A (barata, en serie): los chequeos locales sin red —recorte,
+        // schema, distractores, y el dedup DENTRO de este mismo lote por
+        // hash—. Hacer el dedup intra-lote aquí, antes de verificar, es lo
+        // que permite paralelizar la fase B sin que dos candidatos
+        // idénticos del mismo lote pasen ambos (en serie se cazaban por
+        // orden; en paralelo no).
+        //
+        // Fase B (cara, en paralelo con tope): findDuplicate (embedding +
+        // consulta al banco) y verify (LLM cross-model), que son las dos
+        // llamadas de red por ítem. Un tope de concurrencia evita disparar
+        // N a la vez y chocar con los rate limits del proveedor.
         const validatedItems: any[] = [];
         const validationErrors: string[] = [];
 
+        // Fase A. Cada entrada que sobrevive lleva su hash ya calculado.
+        const listos: Array<{ indice: number; validated: any; hash: string }> = [];
+        const hashesDelLote = new Set<string>();
         for (let i = 0; i < candidates.length; i++) {
-          const item = candidates[i];
-
           try {
-            // Recortar campos largos
-            const trimmed = this.normalizer.trimFieldLengths(item);
-
-            // Validar schema básico
+            const trimmed = this.normalizer.trimFieldLengths(candidates[i]);
             const validated = ItemSchema.parse(trimmed);
 
-            // Validar distractores por área
             const distRes = this.validators.validateDistractorsByArea(area, validated.distractores);
             if (!distRes.valid) {
               throw new Error(`Distractores inválidos para ${area}: ${distRes.errors.join('; ')}`);
             }
-
-            // Validar que respuesta correcta esté marcada como "correcta"
             const correctRes = this.validators.validateCorrectAnswerType(
               validated.respuesta_correcta,
-              validated.distractores
+              validated.distractores,
             );
-            if (!correctRes.valid) {
-              throw new Error(correctRes.error);
-            }
+            if (!correctRes.valid) throw new Error(correctRes.error);
 
-            // Validar que opciones y distractores coincidan
             const matchRes = this.validators.validateOpcionesDistractoresMatch(
               validated.opciones,
-              validated.distractores
+              validated.distractores,
             );
-            if (!matchRes.valid) {
-              throw new Error(matchRes.error);
-            }
+            if (!matchRes.valid) throw new Error(matchRes.error);
 
+            // Dedup in-run: contra lo ya aceptado en intentos previos y
+            // contra lo ya aceptado en ESTE lote. El bank dedup solo ve
+            // ítems ALMACENADOS, así que un repetido dentro del pedido se
+            // caza aquí, antes de pagar por verificarlo.
+            const hash = hashQuestion(validated.contexto, validated.pregunta);
+            if (hashesAcumulados.has(hash) || hashesDelLote.has(hash)) {
+              throw new Error('duplicado: repetido en este mismo pedido');
+            }
+            hashesDelLote.add(hash);
+            listos.push({ indice: i, validated, hash });
+          } catch (itemErr) {
+            validationErrors.push(`Ítem ${i}: ${itemErr.message}`);
+          }
+        }
+
+        // Fase B. findDuplicate + verify en paralelo con tope. El orden de
+        // `resultados` sigue al de `listos`, así que la recolección es
+        // determinista.
+        const concurrencia = this.config.get<number>('GEN_VERIFY_CONCURRENCY') ?? 3;
+        const resultados = await mapConLimite(listos, concurrencia, async ({ indice, validated }) => {
+          try {
             // Rejected before verification, which costs a request: an
             // item already in the bank is not worth checking again.
             const duplicate = await this.bank.findDuplicate(validated);
-            if (duplicate) {
-              throw new Error(`duplicado: ${duplicate.reason}`);
-            }
-
-            // A retry can regenerate an item identical to one already
-            // kept from an earlier attempt. The bank dedup only sees
-            // STORED items, so catch the in-run repeat here before paying
-            // to verify it.
-            const hash = hashQuestion(validated.contexto, validated.pregunta);
-            if (hashesAcumulados.has(hash)) {
-              throw new Error('duplicado: repetido en este mismo pedido');
-            }
+            if (duplicate) throw new Error(`duplicado: ${duplicate.reason}`);
 
             // Structural checks only prove the item is self-consistent.
             // Solving it independently is what catches an answer that is
             // confidently wrong.
             const verification = await this.verifier.verify(validated, userId);
-            if (!verification.accepted) {
-              throw new Error(`verificación: ${verification.reason}`);
-            }
+            if (!verification.accepted) throw new Error(`verificación: ${verification.reason}`);
 
+            return { ok: true as const };
+          } catch (itemErr) {
+            return { ok: false as const, error: `Ítem ${indice}: ${(itemErr as Error).message}` };
+          }
+        });
+
+        // Recolectar en orden. Acumular el aceptado y recordar su hash,
+        // igual que antes, para que un intento posterior no lo re-añada.
+        for (let k = 0; k < listos.length; k++) {
+          const r = resultados[k];
+          if (r.ok) {
+            const { validated, hash } = listos[k];
             validatedItems.push(validated);
-            // Keep it across attempts, and remember its hash so a later
-            // attempt does not add it again.
             acumulados.push(validated);
             hashesAcumulados.add(hash);
-          } catch (itemErr) {
-            validationErrors.push(`Ítem ${i}: ${itemErr.message}`);
+          } else {
+            validationErrors.push(r.error);
           }
         }
 
@@ -525,8 +551,14 @@ ${normErr.message}`;
         // per-area distractors, the correct option labelled "correcta",
         // options and distractors matching, not already in the bank —
         // and then solved independently WITH the stimulus in view.
+        // Igual que en `generate`: fase A barata en serie (chequeos
+        // locales), fase B cara en paralelo con tope (findDuplicate +
+        // verify, las dos llamadas de red por pregunta). Antes corrían en
+        // serie, N× el tiempo de una verificación.
         const aceptados: any[] = [];
         const errores: string[] = [];
+
+        const listos: Array<{ indice: number; item: any }> = [];
         for (let i = 0; i < parsed.data.items.length; i++) {
           const item = parsed.data.items[i];
           try {
@@ -539,16 +571,31 @@ ${normErr.message}`;
             const matchRes = this.validators.validateOpcionesDistractoresMatch(item.opciones, item.distractores);
             if (!matchRes.valid) throw new Error(matchRes.error);
 
+            listos.push({ indice: i, item });
+          } catch (itemErr) {
+            errores.push(`Pregunta ${i}: ${(itemErr as Error).message}`);
+          }
+        }
+
+        const concurrenciaGrupo = this.config.get<number>('GEN_VERIFY_CONCURRENCY') ?? 3;
+        const resultadosGrupo = await mapConLimite(listos, concurrenciaGrupo, async ({ indice, item }) => {
+          try {
             const duplicate = await this.bank.findDuplicate(item);
             if (duplicate) throw new Error(`duplicado: ${duplicate.reason}`);
 
             const verification = await this.verifier.verify(item, userId, estimuloContexto);
             if (!verification.accepted) throw new Error(`verificación: ${verification.reason}`);
 
-            aceptados.push(item);
+            return { ok: true as const };
           } catch (itemErr) {
-            errores.push(`Pregunta ${i}: ${itemErr.message}`);
+            return { ok: false as const, error: `Pregunta ${indice}: ${(itemErr as Error).message}` };
           }
+        });
+
+        for (let k = 0; k < listos.length; k++) {
+          const r = resultadosGrupo[k];
+          if (r.ok) aceptados.push(listos[k].item);
+          else errores.push(r.error);
         }
 
         // A group needs at least two questions to be a group. One

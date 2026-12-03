@@ -49,9 +49,14 @@ export class OpenaiService {
           role: m.role === 'developer' ? ('system' as const) : ('user' as const),
           content: m.content,
         })),
-      });
+        // Mismo criterio que en createStructured: fijar el razonamiento
+        // bajo para los modelos que lo aceptan, omitirlo para el resto.
+        ...(this.modeloRazona(model)
+          ? { reasoning: { effort: this.esfuerzoRazonamiento() } }
+          : {}),
+      } as Parameters<typeof this.client.responses.create>[0]);
       this.registrar(operacion, model, resp, userId);
-      return resp.output_text ?? '';
+      return (resp as { output_text?: string }).output_text ?? '';
     } catch (error) {
       // The provider's message says which limit or key failed; losing it
       // turns every failure into the same unactionable 500.
@@ -118,6 +123,17 @@ export class OpenaiService {
    * return a markdown fence, prose around the object, or a missing field,
    * because generation itself is constrained to the schema.
    */
+  /* Los modelos que aceptan el parámetro `reasoning`: la familia gpt-5 y
+     los de razonamiento o1/o3/o4. Para cualquier otro (p.ej. gpt-4o) el
+     parámetro es inválido y la llamada fallaría, así que se omite. */
+  private modeloRazona(model: string): boolean {
+    return /^(gpt-5|o1|o3|o4)/.test(model);
+  }
+
+  private esfuerzoRazonamiento(): 'low' | 'medium' | 'high' {
+    return this.config.get('OPENAI_REASONING_EFFORT') ?? 'low';
+  }
+
   async createStructured<T>(
     messages: Array<{ role: 'developer' | 'user'; content: string }>,
     request: StructuredRequest,
@@ -133,6 +149,14 @@ export class OpenaiService {
           role: m.role === 'developer' ? ('system' as const) : ('user' as const),
           content: m.content,
         })),
+        /* Fijar el esfuerzo de razonamiento, si el modelo es de los que
+           razonan (gpt-5*, o1/o3/o4). Sin esto, gpt-5-mini razona por
+           defecto y añade decenas de segundos por llamada; un ítem de
+           opción múltiple no lo necesita. El parámetro solo es válido en
+           esos modelos, así que se omite para cualquier otro. */
+        ...(this.modeloRazona(model)
+          ? { reasoning: { effort: this.esfuerzoRazonamiento() } }
+          : {}),
         text: {
           format: {
             type: 'json_schema',
