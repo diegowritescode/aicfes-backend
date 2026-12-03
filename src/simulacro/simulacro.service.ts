@@ -38,9 +38,22 @@ export interface PreguntaServida {
   readonly pregunta: string;
   readonly opciones: unknown;
   readonly tieneFigura: boolean;
+  /** The shared stimulus this question reads, when it belongs to a
+      group (ADR 0038). Null for a self-contained question. Questions of
+      one group share the same `estimuloId` and are contiguous in order,
+      so the client renders the stimulus once above the run. */
+  readonly estimuloId: string | null;
   /** Their current choice, so returning restores what they had. */
   readonly respuesta: string | null;
   readonly marcada: boolean;
+}
+
+/** A shared stimulus as the learner may see it: a passage and/or a
+    figure spec, never anything that reveals an answer. */
+export interface EstimuloServido {
+  readonly id: string;
+  readonly texto: string | null;
+  readonly figura: unknown | null;
 }
 
 export interface AreaScore {
@@ -73,7 +86,14 @@ export class SimulacroService {
     let orden = 0;
 
     for (const area of plan) {
-      const items = await this.bank.draw({ area: area.area, limit: area.scaled });
+      // A group is kept whole, so an area is a target, not an exact
+      // count: a group of three that crosses the target lands the area
+      // one or two over. The items come back in serving order with each
+      // group contiguous, so assigning `orden` in sequence keeps a
+      // stimulus's questions together (ADR 0038).
+      const items = await this.bank.drawParaSimulacro({ area: area.area, objetivo: area.scaled });
+      // Short of target is still a failure — a sitting missing an area
+      // cannot be compared to a real score. Over target is fine.
       if (items.length < area.scaled) {
         shortfalls.push(`${area.label}: ${items.length} de ${area.scaled}`);
       }
@@ -89,6 +109,12 @@ export class SimulacroService {
       );
     }
 
+    // The real count, which may exceed the request because a group was
+    // kept whole. This is the number grading divides by at finish, and
+    // the pace the clock is set to, so it must be the honest total — not
+    // what was asked for.
+    const totalReal = drawn.length;
+
     /* Only the sitting itself comes back. The client follows with a
        read, which is the one place that decides what a question may
        show; returning the rows here would be a second such place,
@@ -96,8 +122,8 @@ export class SimulacroService {
     return this.prisma.simulacro.create({
       data: {
         userId,
-        totalPreguntas,
-        minutos: minutesFor(totalPreguntas),
+        totalPreguntas: totalReal,
+        minutos: minutesFor(totalReal),
         preguntas: { create: drawn },
       },
       select: {
@@ -233,9 +259,23 @@ export class SimulacroService {
         pregunta: true,
         opciones: true,
         figura: true,
+        estimuloId: true,
       },
     });
     const porId = new Map(items.map((i) => [i.id, i]));
+
+    // The shared stimuli this sitting's questions read, fetched once.
+    // An Estimulo holds a passage and a figure spec and nothing that
+    // reveals an answer, so it is safe for the browser.
+    const estimuloIds = [...new Set(items.map((i) => i.estimuloId).filter((x): x is string => Boolean(x)))];
+    const estimulos: EstimuloServido[] = estimuloIds.length
+      ? (
+          await this.prisma.estimulo.findMany({
+            where: { id: { in: estimuloIds } },
+            select: { id: true, texto: true, figura: true },
+          })
+        ).map((e) => ({ id: e.id, texto: e.texto, figura: e.figura ?? null }))
+      : [];
 
     /* respuesta_correcta, justificacion and explicaciones are not in
        the select above, and must not be: this payload reaches the
@@ -250,6 +290,7 @@ export class SimulacroService {
         pregunta: item?.pregunta ?? '',
         opciones: item?.opciones ?? {},
         tieneFigura: Boolean(item?.figura),
+        estimuloId: item?.estimuloId ?? null,
         respuesta: q.respuesta,
         marcada: q.marcada,
       };
@@ -264,6 +305,10 @@ export class SimulacroService {
       segundosRestantes: this.segundosRestantes(sitting),
       resultados: sitting.resultados,
       preguntas,
+      // The stimuli, keyed by id; a question with `estimuloId` set reads
+      // the matching one. Sent alongside the questions, not inlined, so
+      // a stimulus shared by three of them is sent once.
+      estimulos,
       expirado: seAcaboElTiempo,
     };
   }
