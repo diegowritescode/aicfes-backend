@@ -39,7 +39,10 @@ function item(n: number) {
 
 // Builds the service with permissive stubs; `respuestas` is the list of
 // item-arrays the model returns, one per OpenAI call (attempt).
-function generador(respuestas: ReturnType<typeof item>[][]) {
+function generador(
+  respuestas: ReturnType<typeof item>[][],
+  overrides: { verifier?: { verify: (...a: any[]) => Promise<any> } } = {},
+) {
   let llamada = 0;
   const prompts: string[] = [];
   const openai = {
@@ -68,7 +71,7 @@ function generador(respuestas: ReturnType<typeof item>[][]) {
     validateCorrectAnswerType: () => ({ valid: true as const }),
     validateOpcionesDistractoresMatch: () => ({ valid: true as const }),
   };
-  const verifier = { verify: async () => ({ accepted: true }) };
+  const verifier = overrides.verifier ?? { verify: async () => ({ accepted: true }) };
   const bank = { findDuplicate: async () => null };
   const referencia = { ejemplosPara: async () => [], formatearEjemplos: () => '' };
   const config = { get: () => undefined };
@@ -125,4 +128,36 @@ test('un ítem repetido en el reintento no se cuenta dos veces', async () => {
   assert.equal(r.items.length, 3);
   const preguntas = r.items.map((i: { pregunta: string }) => i.pregunta);
   assert.equal(new Set(preguntas).size, 3, 'sin duplicados en la entrega');
+});
+
+test('dos ítems idénticos en el MISMO lote: solo uno pasa', async () => {
+  // El riesgo de paralelizar la verificación: en serie, el segundo
+  // idéntico se cazaba por orden. En paralelo no, salvo que el dedup
+  // in-run sea de LOTE, antes de verificar. Modelo devuelve 1 y 1 (igual)
+  // + 2 nuevos en el reintento; deben quedar 3 distintos, no 4.
+  const { svc } = generador([[item(1), item(1), item(2)], [item(3)]]);
+  const r = await svc.generate({ area: 'MAT', dificultad: 'media', n: 3 }, 'req-lote', null);
+  const preguntas = r.items.map((i: { pregunta: string }) => i.pregunta);
+  assert.equal(new Set(preguntas).size, preguntas.length, 'sin duplicados en la entrega');
+  assert.ok(preguntas.length <= 3);
+});
+
+test('la verificación de un lote corre en paralelo, no en serie', async () => {
+  // Prueba de que el tope de concurrencia se usa: con 3 ítems y un verify
+  // que duerme, el máximo en vuelo a la vez debe ser > 1. En serie sería
+  // siempre 1.
+  let enVuelo = 0;
+  let maximo = 0;
+  const verifier = {
+    verify: async () => {
+      enVuelo++;
+      maximo = Math.max(maximo, enVuelo);
+      await new Promise((r) => setTimeout(r, 15));
+      enVuelo--;
+      return { accepted: true };
+    },
+  };
+  const { svc } = generador([[item(1), item(2), item(3)]], { verifier });
+  await svc.generate({ area: 'MAT', dificultad: 'media', n: 3 }, 'req-par', null);
+  assert.ok(maximo > 1, `las verificaciones corrieron en serie (máximo en vuelo ${maximo})`);
 });

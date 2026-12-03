@@ -8,6 +8,17 @@ const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   OPENAI_API_KEY: z.string().min(1),
   OPENAI_MODEL: z.string().default('gpt-5-mini'),
+  /* Esfuerzo de razonamiento de los modelos gpt-5 en la generación.
+     Por defecto 'low': gpt-5-mini razona de más si no se le fija, y eso
+     añade decenas de segundos por llamada sin mejorar un ítem de opción
+     múltiple. Configurable por si hace falta subirlo: 'low'|'medium'|
+     'high'. */
+  OPENAI_REASONING_EFFORT: z.enum(['low', 'medium', 'high']).default('low'),
+  /* Cuántas verificaciones de ítems corren a la vez. Cada una es una
+     llamada LLM lenta; en serie, N ítems tardan N× el tiempo de una. Un
+     tope evita disparar N a la vez y chocar con los rate limits del
+     proveedor. 3 es conservador; subir si el proveedor lo aguanta. */
+  GEN_VERIFY_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(3),
   OPENAI_TIMEOUT_MS: z.string().default('180000'),
   OPENAI_FEEDBACK_MODEL: z.string().default('gpt-4o-mini'),
   FEEDBACK_COOLDOWN_MINUTES: z.string().default('20'),
