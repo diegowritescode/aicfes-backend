@@ -12,7 +12,13 @@ export type PlantillaId =
   | 'tablaDatos'
   | 'planoCartesiano'
   | 'graficaLineas'
-  | 'montajeExperimental';
+  | 'montajeExperimental'
+  | 'circunferencia'
+  | 'figuraCompuesta'
+  | 'circuitoElectrico'
+  | 'diagramaFuerzas'
+  | 'piramidePoblacional'
+  | 'lineaDeTiempo';
 
 export interface FiguraSpec {
   readonly plantilla: PlantillaId;
