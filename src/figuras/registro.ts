@@ -11,6 +11,12 @@ import { circuitoElectrico } from './circuito-electrico';
 import { diagramaFuerzas } from './diagrama-fuerzas';
 import { piramidePoblacional } from './piramide-poblacional';
 import { lineaDeTiempo } from './linea-de-tiempo';
+import { graficaCircular } from './grafica-circular';
+import { diagramaVenn } from './diagrama-venn';
+import { poligonoRegular } from './poligono-regular';
+import { cuerpoGeometrico } from './cuerpo-geometrico';
+import { cladograma } from './cladograma';
+import { modeloParticulas } from './modelo-particulas';
 
 /**
  * Every template, in one place.
@@ -35,6 +41,12 @@ const PLANTILLAS: Record<PlantillaId, any> = {
   diagramaFuerzas,
   piramidePoblacional,
   lineaDeTiempo,
+  graficaCircular,
+  diagramaVenn,
+  poligonoRegular,
+  cuerpoGeometrico,
+  cladograma,
+  modeloParticulas,
 };
 
 export const IDS_PLANTILLA = Object.keys(PLANTILLAS) as PlantillaId[];
@@ -62,6 +74,18 @@ export const DESCRIPCIONES: Record<PlantillaId, string> = {
     'Pirámide poblacional: bandas de edad con hombres a la izquierda y mujeres a la derecha, para leer la estructura por edades de una población.',
   lineaDeTiempo:
     'Línea de tiempo: eventos fechados ubicados sobre un eje en proporción a cuándo ocurrieron, para ordenarlos y comparar los periodos entre ellos.',
+  graficaCircular:
+    'Gráfica circular o de pastel: un círculo dividido en sectores proporcionales, cada uno con su etiqueta y porcentaje. Para repartos, participaciones y preguntas de estadística sobre partes de un todo.',
+  diagramaVenn:
+    'Diagrama de Venn de 2 o 3 conjuntos con el conteo de cada región (solo A, solo B, intersección, fuera). Para problemas de conjuntos y de conteo (quiénes practican ambos, ninguno, los tres).',
+  poligonoRegular:
+    'Polígono regular de 3 a 12 lados, opcionalmente inscrito en una circunferencia, con su radio, lado o ángulo interior marcado. Para suma de ángulos, apotema y figuras inscritas.',
+  cuerpoGeometrico:
+    'Cuerpo geométrico en perspectiva (cilindro, cono, esfera, cubo o prisma rectangular) con sus dimensiones rotuladas. Para volumen y área superficial.',
+  cladograma:
+    'Cladograma o árbol filogenético: ramas que se bifurcan con los taxones en las hojas, leído de ancestral a reciente. Para preguntas de clasificación y ancestro común.',
+  modeloParticulas:
+    'Modelo de partículas: un recipiente con círculos de colores según su cantidad y disposición (dispersa como gas, compacta como sólido, mezclada como líquido o mezcla). Para estados de la materia, mezclas y composición.',
 };
 
 export function existePlantilla(id: string): id is PlantillaId {

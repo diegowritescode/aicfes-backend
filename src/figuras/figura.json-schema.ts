@@ -257,11 +257,117 @@ const LINEA_TIEMPO = plantilla('lineaDeTiempo', {
   titulo: opcional(texto),
 });
 
+const CIRCULAR = plantilla('graficaCircular', {
+  sectores: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { etiqueta: texto, valor: numero },
+      required: ['etiqueta', 'valor'],
+      additionalProperties: false,
+    },
+  },
+  titulo: opcional(texto),
+  mostrarPorcentaje: opcional({ type: 'boolean' }),
+});
+
+const VENN = plantilla('diagramaVenn', {
+  conjuntos: { type: 'array', items: texto },
+  // Region counts. Strict mode cannot take a free-keyed object, so the
+  // regions are named explicitly; every one is optional (a missing
+  // region draws empty, not zero). Three-set keys are a superset of the
+  // two-set keys, and the validator rejects a key that does not belong
+  // to the chosen number of sets.
+  regiones: {
+    type: 'object',
+    properties: {
+      A: opcional(numero),
+      B: opcional(numero),
+      C: opcional(numero),
+      AB: opcional(numero),
+      AC: opcional(numero),
+      BC: opcional(numero),
+      ABC: opcional(numero),
+      fuera: opcional(numero),
+    },
+    required: ['A', 'B', 'C', 'AB', 'AC', 'BC', 'ABC', 'fuera'],
+    additionalProperties: false,
+  },
+  titulo: opcional(texto),
+});
+
+const POLIGONO = plantilla('poligonoRegular', {
+  lados: numero,
+  inscrito: opcional({ type: 'boolean' }),
+  marca: opcional({ type: 'string', enum: ['radio', 'lado', 'anguloInterior', 'ninguna'] }),
+  etiqueta: opcional(texto),
+  titulo: opcional(texto),
+});
+
+const CUERPO = plantilla('cuerpoGeometrico', {
+  solido: { type: 'string', enum: ['cilindro', 'cono', 'esfera', 'cubo', 'prisma'] },
+  radio: opcional(numero),
+  altura: opcional(numero),
+  arista: opcional(numero),
+  ancho: opcional(numero),
+  profundidad: opcional(numero),
+  titulo: opcional(texto),
+});
+
+// A cladogram node is recursive (a node has children that are nodes).
+// OpenAI strict mode does not allow $ref self-reference, so the tree is
+// declared to a fixed depth of nesting — deep enough for a readable
+// cladogram (the validator caps real depth at 6). Each level repeats the
+// same shape: a name, an optional trait, and children.
+const hojaNodo = {
+  type: 'object',
+  properties: { nombre: opcional(texto), rasgo: opcional(texto) },
+  required: ['nombre', 'rasgo'],
+  additionalProperties: false,
+};
+function nodoConHijos(hijoSchema: Record<string, unknown>): Record<string, unknown> {
+  return {
+    type: 'object',
+    properties: {
+      nombre: opcional(texto),
+      rasgo: opcional(texto),
+      hijos: opcional({ type: 'array', items: hijoSchema }),
+    },
+    required: ['nombre', 'rasgo', 'hijos'],
+    additionalProperties: false,
+  };
+}
+const nivel5 = nodoConHijos(hojaNodo);
+const nivel4 = nodoConHijos(nivel5);
+const nivel3 = nodoConHijos(nivel4);
+const nivel2 = nodoConHijos(nivel3);
+const nivel1 = nodoConHijos(nivel2);
+
+const CLADOGRAMA = plantilla('cladograma', {
+  raiz: nivel1,
+  titulo: opcional(texto),
+});
+
+const PARTICULAS = plantilla('modeloParticulas', {
+  especies: {
+    type: 'array',
+    items: {
+      type: 'object',
+      properties: { etiqueta: texto, cantidad: numero, color: opcional(numero) },
+      required: ['etiqueta', 'cantidad', 'color'],
+      additionalProperties: false,
+    },
+  },
+  disposicion: opcional({ type: 'string', enum: ['dispersa', 'compacta', 'aleatoria'] }),
+  titulo: opcional(texto),
+});
+
 export const FIGURA_JSON_SCHEMA = {
   description:
     'Figura que acompaña al ítem. Inclúyela SOLO si la pregunta no se puede responder sin ella.',
   anyOf: [
     TRIANGULO, BARRAS, TABLA, LINEAS, PLANO, MONTAJE,
     CIRCUNFERENCIA, FIGURA_COMPUESTA, CIRCUITO, FUERZAS, PIRAMIDE, LINEA_TIEMPO,
+    CIRCULAR, VENN, POLIGONO, CUERPO, CLADOGRAMA, PARTICULAS,
   ],
 } as const;

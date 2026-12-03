@@ -18,7 +18,13 @@ export type PlantillaId =
   | 'circuitoElectrico'
   | 'diagramaFuerzas'
   | 'piramidePoblacional'
-  | 'lineaDeTiempo';
+  | 'lineaDeTiempo'
+  | 'graficaCircular'
+  | 'diagramaVenn'
+  | 'poligonoRegular'
+  | 'cuerpoGeometrico'
+  | 'cladograma'
+  | 'modeloParticulas';
 
 export interface FiguraSpec {
   readonly plantilla: PlantillaId;

@@ -175,6 +175,82 @@ const CASOS: Array<{ nombre: string; spec: FiguraSpec }> = [
       },
     },
   },
+  {
+    nombre: 'graficaCircular',
+    spec: {
+      plantilla: 'graficaCircular',
+      parametros: {
+        sectores: [
+          { etiqueta: CARGA, valor: 30 },
+          { etiqueta: CARGA, valor: 70 },
+        ],
+        titulo: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'diagramaVenn',
+    spec: {
+      plantilla: 'diagramaVenn',
+      parametros: {
+        conjuntos: [CARGA, CARGA],
+        regiones: { A: 5, B: 7, AB: 3, fuera: 2 },
+        titulo: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'poligonoRegular',
+    spec: {
+      plantilla: 'poligonoRegular',
+      parametros: {
+        lados: 6,
+        marca: 'radio',
+        etiqueta: CARGA,
+        titulo: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'cuerpoGeometrico',
+    spec: {
+      plantilla: 'cuerpoGeometrico',
+      parametros: {
+        solido: 'cilindro',
+        radio: 5,
+        altura: 10,
+        titulo: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'cladograma',
+    spec: {
+      plantilla: 'cladograma',
+      parametros: {
+        raiz: {
+          hijos: [
+            { nombre: CARGA, rasgo: CARGA },
+            { nombre: CARGA },
+          ],
+        },
+        titulo: CARGA,
+      },
+    },
+  },
+  {
+    nombre: 'modeloParticulas',
+    spec: {
+      plantilla: 'modeloParticulas',
+      parametros: {
+        especies: [
+          { etiqueta: CARGA, cantidad: 5 },
+          { etiqueta: CARGA, cantidad: 3 },
+        ],
+        titulo: CARGA,
+      },
+    },
+  },
 ];
 
 for (const caso of CASOS) {

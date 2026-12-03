@@ -84,7 +84,10 @@ Si el usuario especifica Tema o Plantilla, debes aplicarlos fielmente.
 
 FIGURAS:
 - Puedes adjuntar una figura al ítem con el campo "figura".
-- Plantillas disponibles para esta área: tablaDatos, graficaLineas, graficaBarras, montajeExperimental, circuitoElectrico, diagramaFuerzas.
+- Plantillas disponibles para esta área: tablaDatos, graficaLineas, graficaBarras, montajeExperimental, circuitoElectrico, diagramaFuerzas, graficaCircular, cladograma, modeloParticulas.
+- Usa graficaCircular para la composición de una muestra o un reparto en porcentajes.
+- Usa cladograma para preguntas de clasificación, parentesco evolutivo o ancestro común entre especies.
+- Usa modeloParticulas para estados de la materia, mezclas homogéneas o heterogéneas y composición de una sustancia dibujada como partículas.
 - Usa circuitoElectrico para preguntas de corriente o voltaje con resistencias o bombillos en serie o en paralelo, con una fuente.
 - Usa diagramaFuerzas para preguntas de equilibrio o dinámica: un cuerpo con sus fuerzas (peso, normal, fricción, tensión, fuerza aplicada) como vectores.
 - Un experimento que compara tratamientos necesita el montaje dibujado; una tendencia necesita su gráfica.

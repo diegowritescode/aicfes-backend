@@ -94,6 +94,98 @@ const BUENOS: Array<{ nombre: string; spec: FiguraSpec }> = [
       parametros: { eventos: [{ fecha: 1810, etiqueta: 'Grito' }, { fecha: 1819, etiqueta: 'Boyacá' }, { fecha: 1821, etiqueta: 'Cúcuta' }] },
     },
   },
+  {
+    nombre: 'graficaCircular',
+    spec: {
+      plantilla: 'graficaCircular',
+      parametros: { sectores: [{ etiqueta: 'Fútbol', valor: 45 }, { etiqueta: 'Básquet', valor: 30 }, { etiqueta: 'Otros', valor: 25 }], titulo: 'Deporte favorito' },
+    },
+  },
+  {
+    nombre: 'graficaCircular con un solo sector dominante',
+    spec: {
+      plantilla: 'graficaCircular',
+      parametros: { sectores: [{ etiqueta: 'A', valor: 98 }, { etiqueta: 'B', valor: 2 }] },
+    },
+  },
+  {
+    nombre: 'diagramaVenn 2 conjuntos',
+    spec: {
+      plantilla: 'diagramaVenn',
+      parametros: { conjuntos: ['Fútbol', 'Natación'], regiones: { A: 12, B: 8, AB: 5, fuera: 3 } },
+    },
+  },
+  {
+    nombre: 'diagramaVenn 3 conjuntos',
+    spec: {
+      plantilla: 'diagramaVenn',
+      parametros: { conjuntos: ['Carro', 'Bici', 'Bus'], regiones: { A: 10, B: 6, C: 8, AB: 2, AC: 3, BC: 1, ABC: 4, fuera: 5 }, titulo: 'Transporte' },
+    },
+  },
+  {
+    nombre: 'poligonoRegular inscrito con ángulo',
+    spec: {
+      plantilla: 'poligonoRegular',
+      parametros: { lados: 8, inscrito: true, marca: 'anguloInterior', titulo: 'Octágono' },
+    },
+  },
+  {
+    nombre: 'poligonoRegular con marca null (opcional omitido)',
+    spec: {
+      plantilla: 'poligonoRegular',
+      parametros: { lados: 5, inscrito: null as never, marca: null as never, etiqueta: null as never },
+    },
+  },
+  {
+    nombre: 'cuerpoGeometrico cilindro',
+    spec: {
+      plantilla: 'cuerpoGeometrico',
+      parametros: { solido: 'cilindro', radio: 5, altura: 12 },
+    },
+  },
+  {
+    nombre: 'cuerpoGeometrico esfera',
+    spec: {
+      plantilla: 'cuerpoGeometrico',
+      parametros: { solido: 'esfera', radio: 7, titulo: 'Esfera' },
+    },
+  },
+  {
+    nombre: 'cuerpoGeometrico prisma',
+    spec: {
+      plantilla: 'cuerpoGeometrico',
+      parametros: { solido: 'prisma', altura: 4, ancho: 6, profundidad: 3 },
+    },
+  },
+  {
+    nombre: 'cladograma anidado',
+    spec: {
+      plantilla: 'cladograma',
+      parametros: {
+        raiz: {
+          hijos: [
+            { nombre: 'Aves', rasgo: 'plumas' },
+            { hijos: [{ nombre: 'Cocodrilos' }, { nombre: 'Tortugas' }] },
+          ],
+        },
+        titulo: 'Reptiles y aves',
+      },
+    },
+  },
+  {
+    nombre: 'modeloParticulas mezcla',
+    spec: {
+      plantilla: 'modeloParticulas',
+      parametros: { especies: [{ etiqueta: 'Agua', cantidad: 15 }, { etiqueta: 'Sal', cantidad: 6 }], disposicion: 'aleatoria', titulo: 'Solución' },
+    },
+  },
+  {
+    nombre: 'modeloParticulas gas disperso',
+    spec: {
+      plantilla: 'modeloParticulas',
+      parametros: { especies: [{ etiqueta: 'O2', cantidad: 8 }], disposicion: 'dispersa' },
+    },
+  },
 ];
 
 for (const caso of BUENOS) {
@@ -149,6 +241,61 @@ const MALOS: Array<{ nombre: string; spec: FiguraSpec; porque: string }> = [
     nombre: 'lineaDeTiempo con fechas todas iguales',
     spec: { plantilla: 'lineaDeTiempo', parametros: { eventos: [{ fecha: 2000, etiqueta: 'a' }, { fecha: 2000, etiqueta: 'b' }] } },
     porque: 'sin separación de fechas no hay eje que leer',
+  },
+  {
+    nombre: 'graficaCircular con un solo sector',
+    spec: { plantilla: 'graficaCircular', parametros: { sectores: [{ etiqueta: 'A', valor: 10 }] } },
+    porque: 'un solo sector no es una división',
+  },
+  {
+    nombre: 'graficaCircular con todos los valores en cero',
+    spec: { plantilla: 'graficaCircular', parametros: { sectores: [{ etiqueta: 'A', valor: 0 }, { etiqueta: 'B', valor: 0 }] } },
+    porque: 'sin total positivo no hay sectores que dibujar',
+  },
+  {
+    nombre: 'diagramaVenn con 4 conjuntos',
+    spec: { plantilla: 'diagramaVenn', parametros: { conjuntos: ['A', 'B', 'C', 'D'], regiones: { A: 1 } } },
+    porque: 'solo se dibujan 2 o 3 conjuntos',
+  },
+  {
+    nombre: 'diagramaVenn con región inexistente para 2 conjuntos',
+    spec: { plantilla: 'diagramaVenn', parametros: { conjuntos: ['A', 'B'], regiones: { ABC: 3 } } },
+    porque: 'ABC no existe con solo dos conjuntos',
+  },
+  {
+    nombre: 'poligonoRegular con 2 lados',
+    spec: { plantilla: 'poligonoRegular', parametros: { lados: 2 } },
+    porque: 'un polígono tiene al menos 3 lados',
+  },
+  {
+    nombre: 'poligonoRegular con lados no entero',
+    spec: { plantilla: 'poligonoRegular', parametros: { lados: 5.5 } },
+    porque: 'el número de lados debe ser entero',
+  },
+  {
+    nombre: 'cuerpoGeometrico cilindro sin altura',
+    spec: { plantilla: 'cuerpoGeometrico', parametros: { solido: 'cilindro', radio: 5 } },
+    porque: 'un cilindro necesita radio y altura',
+  },
+  {
+    nombre: 'cuerpoGeometrico sólido inventado',
+    spec: { plantilla: 'cuerpoGeometrico', parametros: { solido: 'toroide' as never } },
+    porque: 'toroide no es uno de los sólidos soportados',
+  },
+  {
+    nombre: 'cladograma con una sola hoja',
+    spec: { plantilla: 'cladograma', parametros: { raiz: { nombre: 'Único' } } },
+    porque: 'un cladograma necesita al menos dos taxones',
+  },
+  {
+    nombre: 'modeloParticulas con demasiadas partículas',
+    spec: { plantilla: 'modeloParticulas', parametros: { especies: [{ etiqueta: 'A', cantidad: 100 }] } },
+    porque: 'más de 60 partículas no se dibujan legibles',
+  },
+  {
+    nombre: 'modeloParticulas con cantidad no entera',
+    spec: { plantilla: 'modeloParticulas', parametros: { especies: [{ etiqueta: 'A', cantidad: 2.5 }] } },
+    porque: 'la cantidad de partículas debe ser un entero',
   },
 ];
 
