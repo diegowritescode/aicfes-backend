@@ -64,18 +64,17 @@ export const modeloParticulas: Plantilla<ParticulasParams> = {
     if (p.especies.length > 4) {
       return { valida: false, error: 'a lo sumo 4 tipos de partícula' };
     }
-    let total = 0;
     for (const e of p.especies) {
       if (!e || typeof e !== 'object' || typeof e.etiqueta !== 'string') {
         return { valida: false, error: `especie inválida: ${JSON.stringify(e)}` };
       }
+      // A count is a positive integer. We do NOT cap the total: the model
+      // thinks in real sample sizes (30 of water, 35 of salt), and the
+      // drawing scales those down to a readable number of circles while
+      // keeping the proportions — the real counts stay in the legend.
       if (!esEnteroPositivo(e.cantidad)) {
         return { valida: false, error: `cantidad debe ser un entero positivo en ${e.etiqueta}` };
       }
-      total += e.cantidad;
-    }
-    if (total > 60) {
-      return { valida: false, error: 'demasiadas partículas para dibujarlas legibles (máx 60)' };
     }
     if (p.disposicion !== undefined && p.disposicion !== null) {
       if (!['dispersa', 'compacta', 'aleatoria'].includes(p.disposicion)) {
@@ -98,10 +97,19 @@ export const modeloParticulas: Plantilla<ParticulasParams> = {
     const total = p.especies.reduce((t, e) => t + e.cantidad, 0);
     const rand = rng(total * 97 + p.especies.length * 13);
 
+    // Scale counts to at most MAX circles, keeping proportions and
+    // drawing at least one circle per non-empty species so none vanishes.
+    // The legend still shows the real counts; the picture shows the ratio.
+    const MAX = 48;
+    const factor = total > MAX ? MAX / total : 1;
+    const dibujadas = p.especies.map((e) =>
+      factor === 1 ? e.cantidad : Math.max(1, Math.round(e.cantidad * factor)),
+    );
+
     // Build the flat list of particles (species index per particle).
     const bolas: number[] = [];
-    p.especies.forEach((e, i) => {
-      for (let k = 0; k < e.cantidad; k++) bolas.push(i);
+    p.especies.forEach((_, i) => {
+      for (let k = 0; k < dibujadas[i]; k++) bolas.push(i);
     });
 
     let posiciones: Array<[number, number]> = [];
