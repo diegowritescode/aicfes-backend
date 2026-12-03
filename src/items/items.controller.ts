@@ -331,6 +331,138 @@ export class ItemsController {
   }
 
   /**
+   * POST /api/items/generate-group
+   * Genera un grupo de preguntas que comparten un estímulo (ADR 0038):
+   * un texto de lectura, una figura, o ambos, leído por 2 a 4 preguntas.
+   * `n` es cuántas preguntas cuelgan del estímulo (se acota a 2..4).
+   */
+  @UseGuards(SesionRequeridaGuard, CuotaGuard)
+  @Post('generate-group')
+  @ApiOperation({
+    summary: 'Generar un grupo de preguntas con estímulo compartido',
+    description:
+      'Genera un estímulo (texto y/o figura) y de 2 a 4 preguntas que lo leen, en una sola llamada, ' +
+      'para que las preguntas concuerden entre sí y con el estímulo. Cada pregunta se verifica aparte.',
+  })
+  async generateGroup(@Body() body: any, @Req() req: any) {
+    let requestId = req.requestId;
+    if (!requestId) {
+      requestId = nanoid();
+      req.requestId = requestId;
+    }
+
+    console.log(`[${requestId}] POST /items/generate-group`, { area: body.area, n: body.n });
+
+    const parsed = GenerateRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      await this.persistence.markGenerationError(
+        requestId,
+        `Validation error: ${JSON.stringify(parsed.error.errors)}`,
+      );
+      return {
+        ok: false,
+        items: [],
+        meta: { requestId, area: body.area, dificultad: body.dificultad, n: body.n || 3, model: this.config.get('OPENAI_MODEL') },
+        error: { code: 'VALIDATION_ERROR', message: JSON.stringify(parsed.error.errors) },
+      };
+    }
+
+    // A group is 2..4 questions. Anything the caller asks for is clamped
+    // into that range rather than refused: it is a target shape, and the
+    // schema enforces the bounds on the model's side too.
+    let n = parsed.data.n === undefined ? 3 : parsed.data.n;
+    if (n < 2) n = 2;
+    if (n > 4) n = 4;
+
+    try {
+      await this.persistence.createGenerationRequest({
+        requestId,
+        area: parsed.data.area as any,
+        dificultad: parsed.data.dificultad as any,
+        tema: parsed.data.tema,
+        plantilla: parsed.data.plantilla,
+        n,
+        userId: this.getUserId(req),
+      });
+
+      const result = await this.generator.generateGroup(
+        {
+          area: parsed.data.area,
+          dificultad: parsed.data.dificultad,
+          tema: parsed.data.tema,
+          plantilla: parsed.data.plantilla,
+          n,
+        },
+        requestId,
+        this.getUserId(req),
+      );
+
+      if (!result.estimulo || result.items.length < 2) {
+        await this.persistence.markGenerationError(
+          requestId,
+          result.parseError || 'No group generated',
+          result.rawModelOutput,
+        );
+        return {
+          ok: false,
+          items: [],
+          meta: { requestId, area: parsed.data.area, dificultad: parsed.data.dificultad, tema: parsed.data.tema, n, model: this.config.get('OPENAI_MODEL') },
+          error: {
+            code: 'GENERATION_FAILED',
+            message: result.parseError || 'No group generated',
+            raw: result.rawModelOutput?.substring(0, 200),
+          },
+        };
+      }
+
+      const saved = await this.persistence.saveGroup({
+        requestId,
+        area: parsed.data.area as any,
+        estimulo: result.estimulo,
+        items: result.items,
+        rawModelOutput: result.rawModelOutput,
+        parseStatus: result.parseStatus,
+        parseError: result.parseError,
+      });
+
+      // Index each question for near-duplicate detection, after the
+      // response, same as the single path.
+      void Promise.all(
+        saved.items.map((row, i) =>
+          result.items[i] ? this.bank.indexItem(row.id, result.items[i]) : undefined,
+        ),
+      ).catch((error) => console.warn(`[${requestId}] indexing failed:`, error));
+
+      const itemsConId = result.items.map((item, i) => ({ ...item, id: saved.items[i]?.id }));
+
+      return {
+        ok: true,
+        estimulo: result.estimulo,
+        estimuloId: saved.estimuloId,
+        items: itemsConId,
+        meta: {
+          requestId,
+          area: parsed.data.area,
+          dificultad: parsed.data.dificultad,
+          tema: parsed.data.tema,
+          plantilla: parsed.data.plantilla,
+          n: result.items.length,
+          model: this.config.get('OPENAI_MODEL'),
+        },
+      };
+    } catch (error) {
+      console.error(`[${requestId}] Error during group generation:`, error);
+      await this.persistence.markGenerationError(requestId, error.message || 'Unknown error');
+      return {
+        ok: false,
+        items: [],
+        meta: { requestId, area: parsed.data.area, dificultad: parsed.data.dificultad, n: body.n || 3, model: this.config.get('OPENAI_MODEL') },
+        error: { code: 'INTERNAL_ERROR', message: error.message || 'Unknown error' },
+      };
+    }
+  }
+
+  /**
    * POST /api/items/generate-mixed
    * Genera un set mixto de ítems por área/dificultad
    */

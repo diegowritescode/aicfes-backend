@@ -1,0 +1,23 @@
+Genera UN grupo: un estímulo compartido y {{N}} preguntas que lo leen.
+
+PARÁMETROS:
+- Área: {{AREA}}
+- Dificultad: {{DIFICULTAD}}
+- Tema: {{TEMA}}
+- Plantilla sugerida: {{PLANTILLA}}
+
+INSTRUCCIONES DE SALIDA:
+- La estructura (estimulo + items) ya está garantizada por el sistema.
+- Concéntrate en el CONTENIDO:
+  - un estímulo rico (texto de lectura real, o una figura, o ambos);
+  - EXACTAMENTE {{N}} preguntas, ni más ni menos, todas sobre ese estímulo;
+  - cada pregunta correcta, clara y evaluable solo con el estímulo y su
+    propio contexto;
+  - las {{N}} preguntas cubren aspectos DISTINTOS del estímulo.
+- No repitas el texto ni la figura del estímulo dentro del contexto de
+  cada pregunta: el estímulo se lee una sola vez.
+
+REGLA DE TEMA:
+- Si el Tema es específico, el estímulo y las preguntas dependen de él.
+- Si el Tema es "cualquiera relacionado", elige un estímulo típico Saber
+  11 del área y refléjalo en los tags.
