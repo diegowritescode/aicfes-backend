@@ -66,7 +66,10 @@ export const diagramaFuerzas: Plantilla<FuerzasParams> = {
       if (!f || typeof f !== 'object' || !(f.direccion in UNIT)) {
         return { valida: false, error: `dirección desconocida: ${JSON.stringify(f)}` };
       }
-      if (f.magnitud !== undefined) {
+      // The strict JSON schema sends an omitted optional as null, not as
+      // a missing key, so treat null the same as "not given" (a default
+      // length) rather than rejecting the whole figure.
+      if (f.magnitud !== undefined && f.magnitud !== null) {
         if (typeof f.magnitud !== 'number' || !(f.magnitud > 0 && f.magnitud <= 1)) {
           return { valida: false, error: 'magnitud debe estar entre 0 y 1' };
         }

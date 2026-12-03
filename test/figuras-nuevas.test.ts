@@ -38,6 +38,23 @@ const BUENOS: Array<{ nombre: string; spec: FiguraSpec }> = [
     },
   },
   {
+    // The strict schema sends an omitted optional as null, not as a
+    // missing key. A null magnitud (and body label) must be read as
+    // "not given", not rejected — this is what the live model produced.
+    nombre: 'diagramaFuerzas con opcionales en null',
+    spec: {
+      plantilla: 'diagramaFuerzas',
+      parametros: {
+        fuerzas: [
+          { direccion: 'abajo', etiqueta: 'peso', magnitud: null as never },
+          { direccion: 'arriba', etiqueta: 'normal', magnitud: null as never },
+        ],
+        conSuelo: true,
+        etiquetaCuerpo: null as never,
+      },
+    },
+  },
+  {
     nombre: 'piramidePoblacional',
     spec: {
       plantilla: 'piramidePoblacional',
