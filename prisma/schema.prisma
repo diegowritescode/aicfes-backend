@@ -513,6 +513,17 @@ model GeneratedItem {
   /// then fixes every item that uses it.
   figura             Json?
 
+  /// The shared stimulus this question reads, when it belongs to a
+  /// group (a passage or a chart that several questions ask about).
+  /// Null for a self-contained item — the beta shape, still the common
+  /// one. When set, `contexto` and `figura` hold only what is specific
+  /// to this question; the shared material is read from the stimulus.
+  /// SetNull, not Cascade: removing a stimulus orphans its items (they
+  /// fall back to their own contexto, degraded not broken), the same
+  /// choice made for GenerationRequest.userId.
+  estimuloId         String?
+  estimulo           Estimulo?                    @relation(fields: [estimuloId], references: [id], onDelete: SetNull)
+
   // An item earns its place in the bank by being verified, and is reused
   // from there instead of being generated again.
   verified           Boolean                      @default(false)
@@ -554,6 +565,7 @@ model GeneratedItem {
   @@index([area])
   @@index([createdAt])
   @@index([verified, area, dificultad])
+  @@index([estimuloId])
 }
 
 /// A practice sitting that mirrors the real exam's proportions.
@@ -628,6 +640,37 @@ model ItemReferencia {
   hash           String                       @unique
   embedding      Unsupported("vector(1536)")?
   createdAt      DateTime                     @default(now())
+
+  @@index([area])
+}
+
+/// A stimulus shared by a group of questions: a reading passage, a
+/// chart, or both. The real exam prints one text or one figure above
+/// several questions ("RESPONDA LAS PREGUNTAS 14 A 17 DE ACUERDO CON
+/// EL SIGUIENTE TEXTO"); this row is that shared material, pointed at
+/// by every item in the group. See ADR 0038.
+///
+/// It must carry at least one of `texto` or `figura` — an empty
+/// stimulus is not a thing. The check lives at the generation boundary
+/// (the schema), so a bad generation is refused before it is stored.
+/// The client renders the stimulus once above the group, then each
+/// item's own contexto and figura under its own question.
+model Estimulo {
+  id        String @id @default(cuid())
+  area      Area
+  /// The shared reading passage, when there is one. Longer than an
+  /// item's contexto: a real passage, not a one-line setup.
+  texto     String? @db.Text
+  /// A shared figure, drawn the same way an item's figura is:
+  /// {plantilla, parametros}, validated by validarFigura.
+  figura    Json?
+  /// Content hash over (area, texto, figura) for dedup — the same
+  /// reason items are hashed. Two generations that land on the same
+  /// passage reuse this row instead of storing it twice.
+  hash      String @unique
+  createdAt DateTime @default(now())
+
+  items GeneratedItem[]
 
   @@index([area])
 }
