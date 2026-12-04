@@ -145,3 +145,36 @@ test('si el tema alcanza, no hay segunda consulta', async () => {
 
   assert.equal(llamadas.length, 1);
 });
+
+test('con temaEstricto, un tema corto NO se rellena por área', async () => {
+  /* «Practicar un tema a fondo» con un tema escrito es un contrato: el
+     banco entrega solo lo del tema y el llamador genera el resto sobre
+     ese tema. La segunda consulta (relleno por área) es justo lo que
+     este flag apaga, así que no debe ocurrir. */
+  const { servicio, llamadas } = banco({
+    porTema: [ITEM('tema-1')],
+    porArea: [ITEM('area-1'), ITEM('area-2')],
+  });
+
+  const items = await servicio.draw({
+    area: 'MAT',
+    tema: 'angulos',
+    limit: 3,
+    temaEstricto: true,
+  });
+
+  assert.equal(llamadas.length, 1, 'no debía rellenar por área');
+  assert.equal(items.length, 1, 'solo lo que coincide con el tema');
+  assert.equal((items[0] as { id: string }).id, 'tema-1');
+});
+
+test('temaEstricto sin tema no cambia nada (filtra por área)', async () => {
+  /* El flag solo tiene sentido con un tema. Sin él, el banco debe
+     comportarse como siempre: una consulta por área. */
+  const { servicio, llamadas } = banco({ porArea: [ITEM('a'), ITEM('b')] });
+
+  await servicio.draw({ area: 'MAT', limit: 2, temaEstricto: true });
+
+  assert.equal(llamadas.length, 1);
+  assert.equal('tags' in llamadas[0]!.where, false);
+});

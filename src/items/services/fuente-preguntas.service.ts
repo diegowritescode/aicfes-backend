@@ -55,12 +55,17 @@ export class FuentePreguntasService {
      *  novelty, and meeting a question again costs a learner little —
      *  its own comment said so, so the behaviour is preserved. */
     excluirRespondidas?: boolean;
+    /** With a topic, draw ONLY topic matches from the bank and generate
+     *  the rest on that topic, instead of padding with the area. On for
+     *  Entrenar, where a typed topic is a contract; off for the plan and
+     *  the time trial, where it is a steer. No effect without a topic. */
+    temaEstricto?: boolean;
   }): Promise<{
     items: Array<Record<string, unknown>>;
     requestId: string | null;
     error?: string;
   }> {
-    const { area, dificultad, n, tema, plantilla, userId } = params;
+    const { area, dificultad, n, tema, plantilla, userId, temaEstricto } = params;
 
     // What this learner has already answered, so the bank hands back
     // only questions new to them. A failed lookup must not block
@@ -87,6 +92,8 @@ export class FuentePreguntasService {
         tema,
         limit: n,
         excludeIds: excluir,
+        // Only meaningful with a topic; the bank ignores it otherwise.
+        temaEstricto: temaEstricto && !!tema,
       });
     } catch (e) {
       this.log.warn(`Banco no disponible para ${area}: ${String(e)}`);
