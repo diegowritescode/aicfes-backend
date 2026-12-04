@@ -48,6 +48,12 @@ services:
       # todo con 'low'. Fácil y media siguen con la de arriba.
       OPENAI_REASONING_EFFORT_ALTA: ${OPENAI_REASONING_EFFORT_ALTA:-medium}
       GEN_VERIFY_CONCURRENCY: ${GEN_VERIFY_CONCURRENCY:-3}
+      # Daily budget in dollars for targeted pre-generation (ADR 0039):
+      # the hourly cron that stocks the bank for the weekly plan's weak
+      # topics. 0 turns the cron off (it only tidies hung rows); unset
+      # uses the code default (2.0). Declared here because .env alone
+      # never reaches the container, like every setting in this block.
+      GEN_DIRIGIDA_USD: ${GEN_DIRIGIDA_USD:-}
       # El verificador cross-family. Si ANTHROPIC_API_KEY no llega al
       # contenedor, el verificador cae al fallback OpenAI (same-family) en
       # silencio. Sonnet por defecto: tan buen juez como Opus para un ítem

@@ -25,6 +25,11 @@ const envSchema = z.object({
      tope evita disparar N a la vez y chocar con los rate limits del
      proveedor. 3 es conservador; subir si el proveedor lo aguanta. */
   GEN_VERIFY_CONCURRENCY: z.coerce.number().int().min(1).max(10).default(3),
+  /* Presupuesto diario en dólares para la siembra dirigida (ADR 0039):
+     el cron horario que llena el banco con los temas débiles del plan.
+     0 apaga el cron; sin definir, el código usa 2.0. Se valida como
+     texto porque el servicio lo parsea y tolera vacío. */
+  GEN_DIRIGIDA_USD: z.string().optional(),
   OPENAI_TIMEOUT_MS: z.string().default('180000'),
   OPENAI_FEEDBACK_MODEL: z.string().default('gpt-4o-mini'),
   FEEDBACK_COOLDOWN_MINUTES: z.string().default('20'),

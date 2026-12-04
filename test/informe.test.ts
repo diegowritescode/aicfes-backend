@@ -136,6 +136,15 @@ function servicio(opciones: Opciones = {}) {
       return opciones.semana ?? null;
     },
   };
+  /* Targeted pre-generation (ADR 0039). The report fire-and-forgets an
+     enqueue; the stub records what it was handed so a test can assert
+     the plan's topics reach the queue, and never calls a model. */
+  const encolados: unknown[] = [];
+  const siembra = {
+    encolar: async (...args: unknown[]) => {
+      encolados.push(args);
+    },
+  };
 
   return {
     servicio: new InformeService(
@@ -144,9 +153,11 @@ function servicio(opciones: Opciones = {}) {
       debilidades as never,
       dashboard as never,
       semanaReal as never,
+      siembra as never,
       config as never,
     ),
     creadas,
+    encolados,
   };
 }
 
@@ -245,6 +256,42 @@ test('una acción sobre un tema inventado no se guarda', async () => {
   const plan = (creadas[0] as { plan: unknown[] }).plan;
   assert.equal(plan.length, 1);
   assert.equal((plan[0] as { tema: string }).tema, 'angulos');
+});
+
+test('al escribir el informe se encolan los temas del plan para sembrar', async () => {
+  /* ADR 0039: the plan stocks the bank ahead of the learner. The one
+     invented topic is dropped from the plan, so it must not be enqueued
+     either — only the topic the plan actually kept. */
+  const { servicio: s, encolados } = servicio({
+    respuesta: {
+      ...RESPUESTA_DEL_MODELO,
+      plan: [
+        { area: 'MAT', tema: 'angulos', titulo: 'a', detalle: 'd' },
+        { area: 'MAT', tema: 'geometria_inventada', titulo: 'b', detalle: 'd' },
+      ],
+    },
+  });
+
+  await s.informeDeEstaSemana('u1');
+  /* The enqueue is fire-and-forget (`void`); let the microtask run. */
+  await Promise.resolve();
+
+  assert.equal(encolados.length, 1, 'se encoló una vez');
+  const [userId, temas] = encolados[0] as [string, Array<{ tema: string }>];
+  assert.equal(userId, 'u1');
+  assert.equal(temas.length, 1, 'solo el tema real del plan, no el inventado');
+  assert.equal(temas[0].tema, 'angulos');
+});
+
+test('un informe que no se pudo escribir no encola nada', async () => {
+  /* No report, no plan, nothing to stock — and no model call was made,
+     so there is no weakness the queue could act on yet. */
+  const { servicio: s, encolados } = servicio({ fallaElModelo: true });
+
+  await s.informeDeEstaSemana('u1');
+  await Promise.resolve();
+
+  assert.equal(encolados.length, 0);
 });
 
 test('lo que se le dio al modelo queda guardado', async () => {

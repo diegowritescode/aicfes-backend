@@ -14,6 +14,8 @@ import {
 } from './model/payload';
 import { leerPlanGuardado, seguimientoDelPlan } from './model/seguimiento';
 import { planConTemasReales } from './model/validar-plan';
+import { temasDelPlan } from '../calidad/model/siembra-dirigida';
+import { GeneracionDirigidaService } from '../calidad/generacion-dirigida.service';
 import {
   ESQUEMA_JSON,
   InformeRespuestaSchema,
@@ -75,6 +77,7 @@ export class InformeService {
     private readonly debilidades: DebilidadesService,
     private readonly dashboard: DashboardService,
     private readonly semanaReal: SemanaRealService,
+    private readonly siembra: GeneracionDirigidaService,
     private readonly config: ConfigService,
   ) {}
 
@@ -258,6 +261,14 @@ export class InformeService {
           promptVersion: PROMPT_VERSION,
         },
       });
+
+      /* Stock the bank ahead of the learner (ADR 0039). Only the topics
+         this plan named, with the priority the profile gave them, and
+         only now — inside the one-report-per-week create, so a racing
+         second request does not enqueue twice. Fire-and-forget: it
+         writes queue rows, never calls the model, and must not delay or
+         break returning the report the learner is waiting on. */
+      void this.siembra.encolar(userId, temasDelPlan(plan, datos.temasDebiles));
 
       return {
         semanaInicio: fila.semanaInicio,
