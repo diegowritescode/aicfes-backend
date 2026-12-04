@@ -15,6 +15,7 @@ import { hashQuestion } from '../../common/question-hash';
 import { mapConLimite } from '../../common/concurrencia';
 import { z } from 'zod';
 import { ConfigService } from '@nestjs/config';
+import type { Operacion } from '../../calidad/costos.service';
 
 /**
  * Servicio de generación de ítems ICFES
@@ -150,6 +151,10 @@ Si n=1 devuelve objeto, si n>1 devuelve array de n objetos.`;
     requestId?: string,
     /** Whose request this is, so the spend lands on their quota. */
     userId?: string | null,
+    /** How to tag this generation's spend. Omitted keeps the existing
+        default; the background plan-stocking cron passes
+        'generacion_dirigida' so its spend is budgeted on its own. */
+    operacion?: Operacion,
   ): Promise<{
     items: any[];
     rawModelOutput: string;
@@ -215,6 +220,7 @@ Si n=1 devuelve objeto, si n>1 devuelve array de n objetos.`;
             schema: ITEMS_JSON_SCHEMA as unknown as Record<string, unknown>,
             schemaName: 'items_icfes',
             esfuerzo: this.esfuerzoPara(dificultad),
+            ...(operacion ? { operacion } : {}),
           },
           undefined,
           userId,

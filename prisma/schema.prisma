@@ -39,6 +39,15 @@ enum ParseStatus {
   FAIL
 }
 
+// Status of a row in the targeted-generation queue (ADR 0039). A row is
+// one {user, area, tema, dificultad} the weekly plan asked to stock.
+enum EstadoColaDirigida {
+  pendiente
+  generando
+  hecho
+  fallido
+}
+
 enum StudyMode {
   generacion_libre
   contrarreloj
@@ -79,22 +88,22 @@ enum Plan {
 }
 
 model User {
-  id                 String            @id @default(cuid())
-  email              String?           @unique
+  id                 String                   @id @default(cuid())
+  email              String?                  @unique
   passwordHash       String?
   passwordSalt       String?
-  timezone           String            @default("UTC")
+  timezone           String                   @default("UTC")
   /// Defaults to `gratis`, so an account that nobody has touched is
   /// metered: a plan that had to be set before it meant anything would
   /// make every new row unlimited until someone remembered.
-  plan               Plan              @default(gratis)
+  plan               Plan                     @default(gratis)
   /// When the paid plan lapses. Null on a free account, and null on a
   /// paid one that does not expire. Checked rather than trusted: a row
   /// that says `pago` with a date in the past is a lapsed subscription,
   /// not a paying learner.
   planHasta          DateTime?
-  createdAt          DateTime          @default(now())
-  updatedAt          DateTime          @updatedAt
+  createdAt          DateTime                 @default(now())
+  updatedAt          DateTime                 @updatedAt
   /// When the learner confirmed their email. Null until they click the
   /// link; login is refused while it is null, so a registration cannot
   /// be used until the address is proven to belong to whoever registered
@@ -119,12 +128,12 @@ model User {
   /// learners called `Camilo` and `camilo` are indistinguishable on a
   /// screen, and a duel invitation that reached the wrong person would
   /// be worse than a rejected alias.
-  alias              String?           @unique
+  alias              String?                  @unique
   /// Whether this account may be found by alias search. A learner can
   /// turn it off and keep their alias: searchability and identity are
   /// separate decisions, and the one that exposes a minor to strangers
   /// is the one that should be revocable without losing the other.
-  aliasBuscable      Boolean           @default(true)
+  aliasBuscable      Boolean                  @default(true)
   /// A line the learner writes about themselves, shown on their
   /// profile and to anyone who opens it from a friend list.
   ///
@@ -137,7 +146,7 @@ model User {
   /// No separate public id: `alias` already is one. Two identifiers
   /// for the same person is a source of bugs and of mismatched
   /// moderation.
-  descripcion        String?           @db.VarChar(120)
+  descripcion        String?                  @db.VarChar(120)
   /// Which of the drawn figures the learner picked, as a slug like
   /// `zorro` or `cohete`. Null means they have not chosen, and the
   /// avatar falls back to initials on a colour derived from the alias.
@@ -153,7 +162,7 @@ model User {
   /// are visible to strangers who find them by alias; a drawn figure
   /// gives the same sense of «this profile is mine» with none of the
   /// upload, storage, EXIF-location and image-moderation surface.
-  avatar             String?           @db.VarChar(24)
+  avatar             String?                  @db.VarChar(24)
   /// The background behind the figure or the initials, 0-7, as an
   /// index into the client's fixed palette. Null means the colour is
   /// derived from the alias, which is what every account did before
@@ -171,7 +180,7 @@ model User {
   ///
   /// It does not gate what friends see: an accepted friendship is its
   /// own consent, and `perfilPublico` checks that first.
-  progresoPublico    Boolean           @default(false)
+  progresoPublico    Boolean                  @default(false)
   /// Whether this account may read and act on the report queue.
   ///
   /// Granted once through `POST /moderacion/otorgar`, which is guarded
@@ -181,7 +190,7 @@ model User {
   ///
   /// Default false, and the one query that reads it is indexed, so a
   /// learner's own sign-in never pays for a feature they do not have.
-  esModerador        Boolean           @default(false)
+  esModerador        Boolean                  @default(false)
   /// When the role was granted. Kept because "who has this, and since
   /// when" is the first question asked when something goes wrong, and
   /// a boolean alone cannot answer it.
@@ -191,15 +200,16 @@ model User {
   /// data. Null means not given, which is why alias search is gated on
   /// it rather than on the alias existing.
   tutorAutorizoEn    DateTime?
-  duelosRetador      Duelo[]           @relation("retador")
-  duelosRival        Duelo[]           @relation("rival")
-  amistadesPedidas   Amistad[]         @relation("pidio")
-  amistadesRecibidas Amistad[]         @relation("recibio")
-  bloqueosHechos     Bloqueo[]         @relation("bloqueador")
-  bloqueosRecibidos  Bloqueo[]         @relation("bloqueado")
-  denunciasHechas    Denuncia[]        @relation("denunciante")
-  denunciasRecibidas Denuncia[]        @relation("denunciado")
+  duelosRetador      Duelo[]                  @relation("retador")
+  duelosRival        Duelo[]                  @relation("rival")
+  amistadesPedidas   Amistad[]                @relation("pidio")
+  amistadesRecibidas Amistad[]                @relation("recibio")
+  bloqueosHechos     Bloqueo[]                @relation("bloqueador")
+  bloqueosRecibidos  Bloqueo[]                @relation("bloqueado")
+  denunciasHechas    Denuncia[]               @relation("denunciante")
+  denunciasRecibidas Denuncia[]               @relation("denunciado")
   informesSemanales  InformeSemanal[]
+  colaDirigida       ColaGeneracionDirigida[]
   simulacros         Simulacro[]
 
   @@index([createdAt])
@@ -521,8 +531,8 @@ model GeneratedItem {
   /// SetNull, not Cascade: removing a stimulus orphans its items (they
   /// fall back to their own contexto, degraded not broken), the same
   /// choice made for GenerationRequest.userId.
-  estimuloId         String?
-  estimulo           Estimulo?                    @relation(fields: [estimuloId], references: [id], onDelete: SetNull)
+  estimuloId String?
+  estimulo   Estimulo? @relation(fields: [estimuloId], references: [id], onDelete: SetNull)
 
   // An item earns its place in the bank by being verified, and is reused
   // from there instead of being generated again.
@@ -656,18 +666,18 @@ model ItemReferencia {
 /// The client renders the stimulus once above the group, then each
 /// item's own contexto and figura under its own question.
 model Estimulo {
-  id        String @id @default(cuid())
+  id        String   @id @default(cuid())
   area      Area
   /// The shared reading passage, when there is one. Longer than an
   /// item's contexto: a real passage, not a one-line setup.
-  texto     String? @db.Text
+  texto     String?  @db.Text
   /// A shared figure, drawn the same way an item's figura is:
   /// {plantilla, parametros}, validated by validarFigura.
   figura    Json?
   /// Content hash over (area, texto, figura) for dedup — the same
   /// reason items are hashed. Two generations that land on the same
   /// passage reuse this row instead of storing it twice.
-  hash      String @unique
+  hash      String   @unique
   createdAt DateTime @default(now())
 
   items GeneratedItem[]
@@ -965,4 +975,42 @@ model PushPreferencia {
 
   /// The hourly sweep reads everybody with the reminder on.
   @@index([recordatorio, horaLocal])
+}
+
+/// The targeted-generation queue (ADR 0039). One row is a request to
+/// stock the bank for a topic the weekly plan found a learner weak at.
+/// The plan enqueues (lazily, on first open of the week); an hourly cron
+/// drains within a daily budget and for active learners only; the
+/// training screen then draws the stocked questions instead of waiting
+/// on a synchronous model call.
+model ColaGeneracionDirigida {
+  id          String             @id @default(cuid())
+  userId      String
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  area        Area
+  /// The topic, stored hyphenated the way the bank's tags are, so the
+  /// stock check and the draw agree on spelling: "leyes-de-newton".
+  tema        String
+  dificultad  Dificultad
+  /// Copied from the weakness profile at enqueue time, so the cron can
+  /// drain the worst-ranked topics first without re-reading the profile.
+  prioridad   Float              @default(0)
+  estado      EstadoColaDirigida @default(pendiente)
+  /// How many times the cron tried to generate this and the generator
+  /// produced nothing usable. At the cap the row is marked `fallido`
+  /// rather than retried forever.
+  intentos    Int                @default(0)
+  encoladoEn  DateTime           @default(now())
+  /// When the cron last acted on it (generated, skipped as stocked, or
+  /// failed). Null while still waiting for its first tick.
+  procesadoEn DateTime?
+
+  /// Enqueueing is idempotent: opening the plan twice in a week leaves
+  /// one row per topic, the way InformeSemanal's unique key leaves one
+  /// report. Dificultad is part of the key because the same topic is
+  /// worth stocking at more than one level.
+  @@unique([userId, area, tema, dificultad])
+  /// The cron reads pending rows worst-first.
+  @@index([estado, prioridad])
+  @@index([userId])
 }

@@ -44,6 +44,12 @@ export type Operacion =
      rather than per action, so it is the one whose cost has to be
      readable on its own before deciding whether it can stay. */
   | 'informe'
+  /* Pre-generation the weekly plan asked for (ADR 0039), run by the
+     background cron rather than by a learner. Its own value because the
+     cron's daily budget is read from it alone, and because it is the
+     product's spend, not a learner's — folding it into `generar` would
+     make both the budget and the per-learner cost unreadable. */
+  | 'generacion_dirigida'
   /* A hold written before the model is called, so concurrent requests
      see each other's intended spend and cannot all pass the same check.
      Reconciled away once the real cost lands. Counted toward the quota
