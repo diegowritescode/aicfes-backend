@@ -79,10 +79,17 @@ test('generar, verificar y retroalimentar atribuyen su gasto', () => {
   );
 });
 
-test('contrarreloj atribuye lo que gasta', () => {
-  // It generates several sections per session and was the last path to
-  // be joined up.
-  const fuente = leer('src/time-trial/time-trial.service.ts');
+test('la fuente de preguntas atribuye lo que gasta', () => {
+  // La generación del faltante (Entrenar y contrarreloj comparten esta
+  // ruta) debe pasar el userId al generador, o el gasto no tiene dueño y
+  // la cuota por usuario lee cero. La lógica se movió de
+  // time-trial.service a FuentePreguntasService; la atribución se
+  // preservó, solo cambió de sitio.
+  const fuente = leer('src/items/services/fuente-preguntas.service.ts');
   assert.match(fuente, /userId\?: string \| null;/, 'la sección lleva usuario');
-  assert.match(fuente, /requestId,\s*\n\s*section\.userId,/, 'y lo pasa al generador');
+  assert.match(
+    fuente,
+    /requestId,\s*\n\s*section\.userId \?\? null,/,
+    'y lo pasa al generador',
+  );
 });

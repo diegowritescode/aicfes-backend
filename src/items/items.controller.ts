@@ -14,6 +14,7 @@ import {
 import { GenerateRequestSchema } from './dto/generate-request.schema';
 import { GenerateMixedSchema } from './dto/generate-mixed.schema';
 import { ItemGeneratorService } from './services/item-generator.service';
+import { FuentePreguntasService } from './services/fuente-preguntas.service';
 import { ConfigService } from '@nestjs/config';
 import { PersistenceService } from '../persistence/persistence.service';
 import { ItemBankService } from './services/item-bank.service';
@@ -51,7 +52,8 @@ export class ItemsController {
     private persistence: PersistenceService,
     private bank: ItemBankService,
     private dashboardService: DashboardService,
-    private loteService: LoteOfflineService
+    private loteService: LoteOfflineService,
+    private fuente: FuentePreguntasService,
   ) {}
 
   private pickString(value: unknown) {
@@ -202,52 +204,34 @@ export class ItemsController {
     if (n > maxItems) n = maxItems;
 
     try {
-      console.log(`[${requestId}] Creating generation request`);
+      console.log(`[${requestId}] Entrenar: banco primero, genera el faltante`);
 
-      // Crear request en BD
-      await this.persistence.createGenerationRequest({
-        requestId,
-        area: parsed.data.area as any,
-        dificultad: parsed.data.dificultad as any,
+      // El banco responde primero; solo el faltante se genera (y eso
+      // alimenta el banco). El servicio excluye lo que este usuario ya
+      // respondió, así que un ítem del banco es nuevo PARA ÉL. Cuando el
+      // banco cubre todo, no hay llamada al modelo ni espera.
+      const result = await this.fuente.obtener({
+        area: parsed.data.area,
+        dificultad: parsed.data.dificultad,
         tema: parsed.data.tema,
         plantilla: parsed.data.plantilla,
         n,
         userId: this.getUserId(req),
       });
 
-      console.log(`[${requestId}] Calling ItemGeneratorService`);
-
-      // Generar ítems
-      const result = await this.generator.generate(
-        {
-          area: parsed.data.area,
-          dificultad: parsed.data.dificultad,
-          tema: parsed.data.tema,
-          plantilla: parsed.data.plantilla,
-          n,
-        },
-        requestId,
-        this.getUserId(req),
-      );
-
       console.log(
-        `[${requestId}] Generation complete - ${result.items.length} valid items, parseStatus=${result.parseStatus}`
+        `[${requestId}] Entrenar listo: ${result.items.length} ítems (genRequestId=${result.requestId ?? 'ninguno'})`,
       );
 
-      // Si no hay ítems válidos, retornar error
+      // Vacío solo es error si de verdad no hay nada que entregar: ni
+      // banco ni generación. La entrega parcial (algo del banco, o menos
+      // de n generados) es un resultado válido, como en el resto de la app.
       if (result.items.length === 0) {
-        console.warn(`[${requestId}] No valid items generated`);
-        await this.persistence.markGenerationError(
-          requestId,
-          result.parseError || 'No valid items generated',
-          result.rawModelOutput
-        );
-
         return {
           ok: false,
           items: [],
           meta: {
-            requestId,
+            requestId: result.requestId ?? requestId,
             area: parsed.data.area,
             dificultad: parsed.data.dificultad,
             tema: parsed.data.tema,
@@ -256,47 +240,19 @@ export class ItemsController {
           },
           error: {
             code: 'GENERATION_FAILED',
-            message: result.parseError || 'No valid items generated',
-            raw: result.rawModelOutput?.substring(0, 200),
+            message: result.error || 'No valid items generated',
           },
         };
       }
 
-      // Guardar en BD
-      console.log(`[${requestId}] Saving ${result.items.length} items to database`);
-      const saved = await this.persistence.saveGeneratedItems({
-        requestId,
-        items: result.items,
-        rawModelOutput: result.rawModelOutput,
-        parseStatus: result.parseStatus,
-        parseError: result.parseError,
-      });
-
-      // Indexing needs an embedding request per item, so it runs after
-      // the response is on its way rather than making the caller wait.
-      void Promise.all(
-        saved.map((row, i) =>
-          result.items[i] ? this.bank.indexItem(row.id, result.items[i]) : undefined,
-        ),
-      ).catch((error) => console.warn(`[${requestId}] indexing failed:`, error));
-
-      console.log(`[${requestId}] Successfully completed generation`);
-
-      /* The stored id travels with the item. Without it the client has
-         nothing to send back when the learner answers, so every answer
-         arrived unattributable: item quality stayed at zero rows and
-         the weakness profile had no topic to attach a mistake to. */
-      const itemsConId = result.items.map((item, i) => ({
-        ...item,
-        id: saved[i]?.id,
-      }));
-
-      // Respuesta exitosa (SIEMPRE array, nunca objeto)
+      // Respuesta exitosa (SIEMPRE array, nunca objeto). Los ítems ya
+      // traen id —del banco o del guardado de la generación—, que es lo
+      // que el cliente devuelve al responder.
       return {
         ok: true,
-        items: itemsConId,
+        items: result.items,
         meta: {
-          requestId,
+          requestId: result.requestId ?? requestId,
           area: parsed.data.area,
           dificultad: parsed.data.dificultad,
           tema: parsed.data.tema,

@@ -304,5 +304,26 @@ export class PersistenceService {
       createdAt: req.createdAt,
     }));
   }
+
+  /**
+   * The ids of items a learner has already answered, in any mode.
+   *
+   * Used to keep the bank from handing back a question they have seen:
+   * drawing novel-to-them items first is what lets Entrenar serve from
+   * the bank without breaking its promise of fresh practice. The join
+   * is through StudySession, which carries the owner; Answer itself does
+   * not. Null itemIds (answers recorded before items were linked) are
+   * dropped. `distinct` so a question answered five times is one id.
+   */
+  async itemsRespondidosPor(userId: string): Promise<string[]> {
+    const filas = await this.prisma.answer.findMany({
+      where: { itemId: { not: null }, session: { userId } },
+      select: { itemId: true },
+      distinct: ['itemId'],
+    });
+    return filas
+      .map((f) => f.itemId)
+      .filter((id): id is string => id !== null);
+  }
 }
 

@@ -1,15 +1,11 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PrismaService } from '../persistence/prisma.service';
-import { ItemGeneratorService } from '../items/services/item-generator.service';
-import { PersistenceService } from '../persistence/persistence.service';
-import { nanoid } from 'nanoid';
 import { DashboardService } from '../dashboard/dashboard.service';
 import { Area, Dificultad } from '@prisma/client';
 import { MODOS, MODOS_RETIRADOS } from './modos';
 import { DebilidadesService } from '../calidad/debilidades.service';
 import { temaLegible } from '../calidad/semana-real.service';
-import { ItemBankService } from '../items/services/item-bank.service';
-import { repartirFuentes } from './fuente-de-preguntas';
+import { FuentePreguntasService } from '../items/services/fuente-preguntas.service';
 
 @Injectable()
 export class TimeTrialService {
@@ -17,11 +13,9 @@ export class TimeTrialService {
 
   constructor(
     private prisma: PrismaService,
-    private generator: ItemGeneratorService,
-    private persistence: PersistenceService,
     private dashboardService: DashboardService,
     private debilidades: DebilidadesService,
-    private banco: ItemBankService,
+    private fuente: FuentePreguntasService,
   ) {}
 
   async listModes() {
@@ -68,20 +62,13 @@ export class TimeTrialService {
    * Questions for one section: from the bank first, generated for the
    * rest.
    *
-   * Contrarreloj used to generate every question of every round. The
-   * bank holds 326 verified items that only a simulacro and the
-   * offline pool ever drew from, so a round of eight was eight model
-   * requests for questions that already existed — and the mixed mode
-   * made five such calls in sequence, which is why it felt slow.
-   *
-   * The bank is right for this mode in particular. A round is short
-   * and the point is pace, not novelty, so meeting an item twice
-   * costs a learner little; `draw` orders by `lastServedAt` so the
-   * least recently seen come first. Entrenar still generates, where
-   * novelty is the point.
-   *
-   * Generation is the fallback rather than the path, so a thin area
-   * still fills a round instead of refusing it.
+   * The bank-first logic — draw, split with `repartirFuentes`, generate
+   * the shortfall, store it — now lives in `FuentePreguntasService`,
+   * shared with Entrenar. This passes `excluirRespondidas: false`: a
+   * round is short and the point is pace, not novelty, so meeting a
+   * question again costs a learner little. `excluir` still carries the
+   * ids already served in THIS round, so one mixed round does not serve
+   * the same row across two sections.
    */
   private async preguntasParaSeccion(section: {
     area: string;
@@ -92,121 +79,10 @@ export class TimeTrialService {
     userId?: string | null;
     excluir?: readonly string[];
   }) {
-    let delBanco: Array<Record<string, unknown>> = [];
-    try {
-      delBanco = await this.banco.draw({
-        area: section.area,
-        dificultad: section.dificultad,
-        /* The topic reaches the bank, not only the generator. It was
-           being computed by `temaDebil`, handed to this function, and
-           used for generation alone — so the bank, which answers
-           first and most of the time, served the whole area and the
-           weakness profile had no effect on what the learner saw. */
-        tema: section.tema,
-        limit: section.n,
-        excludeIds: [...(section.excluir ?? [])],
-      });
-    } catch (e) {
-      /* A bank failure must not stop someone from practising: the
-         generator still answers. */
-      this.log.warn(`Banco no disponible para ${section.area}: ${String(e)}`);
-    }
-
-    const reparto = repartirFuentes(section.n, delBanco.length);
-    const usados = delBanco.slice(0, reparto.delBanco).map((i) => this.aItem(i));
-
-    if (reparto.porGenerar === 0) {
-      return { items: usados, requestId: null as string | null };
-    }
-
-    const generados = await this.generateForSection({
+    return this.fuente.obtener({
       ...section,
-      n: reparto.porGenerar,
+      excluirRespondidas: false,
     });
-    return {
-      items: [...usados, ...generados.items],
-      requestId: generados.requestId,
-      error: generados.error,
-    };
-  }
-
-  /**
-   * A bank row in the shape the client reads.
-   *
-   * The same fields the offline pool sends (`lote-offline.service.ts`),
-   * and the mobile schema already accepts them: `plantilla` is
-   * optional there precisely so the two sources can mix.
-   */
-  private aItem(item: Record<string, unknown>) {
-    return {
-      id: String(item.id),
-      area: item.area,
-      dificultad: String(item.dificultad),
-      contexto: (item.contexto as string | null) ?? null,
-      pregunta: String(item.pregunta),
-      opciones: item.opciones,
-      respuesta_correcta: String(item.respuesta_correcta),
-      justificacion: (item.justificacion as string | undefined) ?? undefined,
-      explicaciones: (item.explicaciones as Record<string, string> | null) ?? null,
-      distractores: (item.distractores as Record<string, string> | null) ?? null,
-      figura: item.figura ?? null,
-      tags: (item.tags as string[] | undefined) ?? undefined,
-    };
-  }
-
-  private async generateForSection(section: {
-    area: string;
-    dificultad: string;
-    n: number;
-    tema?: string;
-    plantilla?: string;
-    userId?: string | null;
-  }) {
-    const requestId = nanoid();
-    await this.persistence.createGenerationRequest({
-      requestId,
-      area: section.area as any,
-      dificultad: section.dificultad as any,
-      tema: section.tema,
-      plantilla: section.plantilla,
-      n: section.n,
-      userId: section.userId ?? null,
-    });
-
-    const result = await this.generator.generate(
-      {
-        area: section.area,
-        dificultad: section.dificultad,
-        tema: section.tema,
-        plantilla: section.plantilla,
-        n: section.n,
-      },
-      requestId,
-      section.userId,
-    );
-
-    if (result.items.length === 0) {
-      await this.persistence.markGenerationError(
-        requestId,
-        result.parseError || 'No valid items generated',
-        result.rawModelOutput,
-      );
-      return { items: [], requestId, error: result.parseError || 'No valid items generated' };
-    }
-
-    const guardados = await this.persistence.saveGeneratedItems({
-      requestId,
-      items: result.items,
-      rawModelOutput: result.rawModelOutput,
-      parseStatus: result.parseStatus,
-      parseError: result.parseError,
-    });
-
-    /* Without the stored id the client cannot say which item it
-       answered, so every contrarreloj answer was invisible to both the
-       weakness profile and the item-quality numbers. */
-    const conId = result.items.map((item, i) => ({ ...item, id: guardados[i]?.id }));
-    return { items: conId, requestId };
   }
 
   async startTimeTrial(params: {
