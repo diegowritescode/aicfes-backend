@@ -14,6 +14,12 @@ const envSchema = z.object({
      múltiple. Configurable por si hace falta subirlo: 'low'|'medium'|
      'high'. */
   OPENAI_REASONING_EFFORT: z.enum(['low', 'medium', 'high']).default('low'),
+  /* Esfuerzo de razonamiento SOLO para dificultad 'alta'. Medido en
+     producción: con 'low', el verificador rechazaba ~la mitad de los
+     ítems generados y casi todos los rechazos eran de 'alta' (clave-
+     respuesta mal puesta en ítems difíciles). 'alta' razona más; fácil
+     y media siguen en OPENAI_REASONING_EFFORT. */
+  OPENAI_REASONING_EFFORT_ALTA: z.enum(['low', 'medium', 'high']).default('medium'),
   /* Cuántas verificaciones de ítems corren a la vez. Cada una es una
      llamada LLM lenta; en serie, N ítems tardan N× el tiempo de una. Un
      tope evita disparar N a la vez y chocar con los rate limits del
