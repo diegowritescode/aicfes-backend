@@ -87,6 +87,25 @@ export class ItemGeneratorService {
     };
   }
 
+  /**
+   * How hard the model should think for a given difficulty.
+   *
+   * Measured in production: at the default low effort, the verifier
+   * rejected roughly half of generated items, and almost all of the
+   * rejections were «alta» — the model marked a wrong option as correct
+   * on hard items it had not reasoned through. «facil»/«media» passed
+   * fine. So «alta» gets more reasoning (default medium, overridable via
+   * OPENAI_REASONING_EFFORT_ALTA) and the rest keep the cheap, fast
+   * default. Returning undefined means «use the configured default»,
+   * which keeps the easy path exactly as it was.
+   */
+  private esfuerzoPara(dificultad: string): 'low' | 'medium' | 'high' | undefined {
+    if (dificultad === 'alta') {
+      return this.config.get<'low' | 'medium' | 'high'>('OPENAI_REASONING_EFFORT_ALTA') ?? 'medium';
+    }
+    return undefined;
+  }
+
   private getCorrectiveMessageForValidation(errors: string[]): string {
     // Si los errores son sobre "Plantilla muy corta"
     if (errors[0] && errors[0].includes('Plantilla muy corta')) {
@@ -192,7 +211,11 @@ Si n=1 devuelve objeto, si n>1 devuelve array de n objetos.`;
         // markdown fence, prose around the object, or a missing field.
         const structured = await this.openai.createStructured<{ items: unknown[] }>(
           messages,
-          { schema: ITEMS_JSON_SCHEMA as unknown as Record<string, unknown>, schemaName: 'items_icfes' },
+          {
+            schema: ITEMS_JSON_SCHEMA as unknown as Record<string, unknown>,
+            schemaName: 'items_icfes',
+            esfuerzo: this.esfuerzoPara(dificultad),
+          },
           undefined,
           userId,
         );
@@ -511,7 +534,11 @@ ${normErr.message}`;
       try {
         const structured = await this.openai.createStructured<{ estimulo: unknown; items: unknown[] }>(
           messages,
-          { schema: GRUPO_JSON_SCHEMA as unknown as Record<string, unknown>, schemaName: 'grupo_icfes' },
+          {
+            schema: GRUPO_JSON_SCHEMA as unknown as Record<string, unknown>,
+            schemaName: 'grupo_icfes',
+            esfuerzo: this.esfuerzoPara(dificultad),
+          },
           undefined,
           userId,
         );

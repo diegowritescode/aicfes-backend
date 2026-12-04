@@ -47,10 +47,17 @@ function item(n: number) {
 
 // Builds the service with permissive stubs; `respuestas` is the list of
 // item-arrays the model returns, one per OpenAI call (attempt).
-function generador(respuestas: ReturnType<typeof item>[][]) {
+function generador(
+  respuestas: ReturnType<typeof item>[][],
+  opts: { configGet?: (k: string) => unknown } = {},
+) {
   let llamada = 0;
+  // Each request's `esfuerzo` is recorded so a test can assert the
+  // per-difficulty reasoning override reached the OpenAI call.
+  const esfuerzos: Array<unknown> = [];
   const openai = {
-    createStructured: async () => {
+    createStructured: async (_msgs: unknown, request: { esfuerzo?: unknown }) => {
+      esfuerzos.push(request?.esfuerzo);
       const items = respuestas[llamada] ?? [];
       llamada += 1;
       return { items };
@@ -74,7 +81,7 @@ function generador(respuestas: ReturnType<typeof item>[][]) {
   const verifier = { verify: async () => ({ accepted: true }) };
   const bank = { findDuplicate: async () => null };
   const referencia = { ejemplosPara: async () => [], formatearEjemplos: () => '' };
-  const config = { get: () => undefined };
+  const config = { get: (k: string) => opts.configGet?.(k) };
 
   const svc = new ItemGeneratorService(
     promptLoader as never,
@@ -86,19 +93,19 @@ function generador(respuestas: ReturnType<typeof item>[][]) {
     referencia as never,
     config as never,
   );
-  return svc;
+  return { svc, esfuerzos };
 }
 
 test('un resultado incompleto se entrega, no se descarta', async () => {
   // Pide 3, el modelo nunca da más de 2 (ni en el reintento).
-  const svc = generador([[item(1), item(2)], [item(2)]]);
+  const { svc } = generador([[item(1), item(2)], [item(2)]]);
   const r = await svc.generate({ area: 'MAT', dificultad: 'media', n: 3 }, 'req-parcial', null);
   assert.equal(r.parseStatus, 'OK', 'lo que pasó las verificaciones es un resultado válido');
   assert.equal(r.items.length, 2, 'las 2 verificadas se entregan, no se tiran');
 });
 
 test('se informa cuántas preguntas se entregaron', async () => {
-  const svc = generador([[item(1), item(2)], [item(2)]]);
+  const { svc } = generador([[item(1), item(2)], [item(2)]]);
   const r = await svc.generate({ area: 'MAT', dificultad: 'media', n: 3 }, 'req-informa', null);
   assert.match(
     r.parseError ?? '',
@@ -112,7 +119,7 @@ test('las preguntas parciales también pasan por el barajado', async () => {
   // patrón explotable. No se puede afirmar «cambió de sitio» (Math.random
   // puede dejarla igual), pero sí el invariante que el barajado preserva:
   // cada opción conserva su distractor, incluida la correcta.
-  const svc = generador([[item(1), item(2)], [item(2)]]);
+  const { svc } = generador([[item(1), item(2)], [item(2)]]);
   const r = await svc.generate({ area: 'MAT', dificultad: 'media', n: 3 }, 'req-baraja', null);
   for (const it of r.items as Array<{
     respuesta_correcta: string;
@@ -129,8 +136,34 @@ test('las preguntas parciales también pasan por el barajado', async () => {
 test('sin ningún ítem válido sigue siendo un fallo', async () => {
   // Nada usable es un fallo real y debe seguir siéndolo: al estudiante
   // se le avisa, no se le entrega una práctica vacía.
-  const svc = generador([[], []]);
+  const { svc } = generador([[], []]);
   const r = await svc.generate({ area: 'MAT', dificultad: 'media', n: 3 }, 'req-vacio', null);
   assert.equal(r.parseStatus, 'FAIL');
   assert.equal(r.items.length, 0);
+});
+
+test('dificultad alta pide más razonamiento; fácil y media no', async () => {
+  // Medido en producción: con 'low', el verificador rechazaba casi todo
+  // lo de 'alta'. Así que 'alta' pasa un esfuerzo explícito al modelo y
+  // el resto deja que decida la config (undefined aquí).
+  const alta = generador([[item(1)]]);
+  await alta.svc.generate({ area: 'MAT', dificultad: 'alta', n: 1 }, 'req-alta', null);
+  assert.equal(alta.esfuerzos[0], 'medium', 'alta razona medium por defecto');
+
+  const media = generador([[item(1)]]);
+  await media.svc.generate({ area: 'MAT', dificultad: 'media', n: 1 }, 'req-media', null);
+  assert.equal(media.esfuerzos[0], undefined, 'media usa la config, no override');
+
+  const facil = generador([[item(1)]]);
+  await facil.svc.generate({ area: 'MAT', dificultad: 'facil', n: 1 }, 'req-facil', null);
+  assert.equal(facil.esfuerzos[0], undefined, 'fácil usa la config, no override');
+});
+
+test('OPENAI_REASONING_EFFORT_ALTA puede subir el esfuerzo de alta', async () => {
+  // El valor de 'alta' es configurable: si hiciera falta, 'high'.
+  const { svc, esfuerzos } = generador([[item(1)]], {
+    configGet: (k) => (k === 'OPENAI_REASONING_EFFORT_ALTA' ? 'high' : undefined),
+  });
+  await svc.generate({ area: 'MAT', dificultad: 'alta', n: 1 }, 'req-alta-high', null);
+  assert.equal(esfuerzos[0], 'high');
 });

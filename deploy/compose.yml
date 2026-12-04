@@ -44,6 +44,9 @@ services:
       # dos, una generación de 5 tardaba minutos. Deben estar en ESTE
       # bloque o no llegan al contenedor (ver nota de las cuotas abajo).
       OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:-low}
+      # Solo para dificultad 'alta', donde el verificador rechazaba casi
+      # todo con 'low'. Fácil y media siguen con la de arriba.
+      OPENAI_REASONING_EFFORT_ALTA: ${OPENAI_REASONING_EFFORT_ALTA:-medium}
       GEN_VERIFY_CONCURRENCY: ${GEN_VERIFY_CONCURRENCY:-3}
       # El verificador cross-family. Si ANTHROPIC_API_KEY no llega al
       # contenedor, el verificador cae al fallback OpenAI (same-family) en

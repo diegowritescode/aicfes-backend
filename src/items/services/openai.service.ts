@@ -13,6 +13,13 @@ export interface StructuredRequest {
   /** A name for the schema, required by the API. */
   readonly schemaName: string;
   readonly temperature?: number;
+  /**
+   * Reasoning effort for this one request, overriding the configured
+   * default. Used to spend more reasoning where it pays — a hard item
+   * the model has to solve correctly to label — without slowing the
+   * easy ones. Ignored for models that do not reason.
+   */
+  readonly esfuerzo?: 'low' | 'medium' | 'high';
 }
 
 @Injectable()
@@ -130,8 +137,13 @@ export class OpenaiService {
     return /^(gpt-5|o1|o3|o4)/.test(model);
   }
 
-  private esfuerzoRazonamiento(): 'low' | 'medium' | 'high' {
-    return this.config.get('OPENAI_REASONING_EFFORT') ?? 'low';
+  private esfuerzoRazonamiento(
+    override?: 'low' | 'medium' | 'high',
+  ): 'low' | 'medium' | 'high' {
+    // A per-request override wins over the configured default, so a hard
+    // item can ask for more reasoning without changing the floor for
+    // every other call.
+    return override ?? this.config.get('OPENAI_REASONING_EFFORT') ?? 'low';
   }
 
   async createStructured<T>(
@@ -155,7 +167,7 @@ export class OpenaiService {
            opción múltiple no lo necesita. El parámetro solo es válido en
            esos modelos, así que se omite para cualquier otro. */
         ...(this.modeloRazona(model)
-          ? { reasoning: { effort: this.esfuerzoRazonamiento() } }
+          ? { reasoning: { effort: this.esfuerzoRazonamiento(request.esfuerzo) } }
           : {}),
         text: {
           format: {
