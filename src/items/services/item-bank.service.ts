@@ -160,6 +160,15 @@ export class ItemBankService {
    * comes up short of `minimoPorTema` falls back to the area, because
    * practising the right area now beats practising the right topic in
    * forty seconds.
+   *
+   * `temaEstricto` turns that fallback off. When a learner TYPES a topic
+   * into «Practicar un tema a fondo», the promise is questions on that
+   * topic, and silently padding with the rest of the area breaks it: the
+   * topic died here exactly as it used to, just one layer down. With
+   * this flag a topic draw returns only topic-matched items, and the
+   * caller generates the shortfall ON the topic. The weekly plan and the
+   * time trial leave it off: there the topic is a steer, not a contract,
+   * and pace matters more than an exact match.
    */
   async draw(params: {
     area: string;
@@ -167,6 +176,10 @@ export class ItemBankService {
     tema?: string;
     limit: number;
     excludeIds?: string[];
+    /** With a topic, skip the area fallback and return only topic
+     *  matches, so the caller generates the rest on-topic. Ignored when
+     *  no topic is given. */
+    temaEstricto?: boolean;
   }): Promise<Array<Record<string, unknown>>> {
     const base = {
       verified: true,
@@ -203,7 +216,15 @@ export class ItemBankService {
         take: params.limit,
       })) as never;
 
-      if (items.length < params.limit) {
+      if (items.length < params.limit && params.temaEstricto) {
+        /* The caller asked for this exact topic and will generate what
+           the bank cannot supply. Returning the topic matches alone —
+           even zero — is the point: padding with the area is what we are
+           turning off here. */
+        this.log.debug(
+          `El banco tiene ${items.length} de ${params.limit} en ${tema}; el resto se genera (temaEstricto)`,
+        );
+      } else if (items.length < params.limit) {
         this.log.debug(
           `El banco tiene ${items.length} de ${params.limit} en ${tema}; completando por área`,
         );

@@ -217,6 +217,10 @@ export class ItemsController {
         plantilla: parsed.data.plantilla,
         n,
         userId: this.getUserId(req),
+        // A topic typed into «Practicar un tema a fondo» is a contract:
+        // draw only topic matches and generate the rest on that topic,
+        // rather than padding the request with the broad area.
+        temaEstricto: true,
       });
 
       console.log(
